@@ -1,0 +1,17 @@
+# PostgreSQL для разработки.
+# Порт на компьютере — 5433, а не стандартный 5432: так контейнер не конфликтует
+# с PostgreSQL, установленным в Windows (именно это давало ошибку 28P01 в учебном проекте).
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: fitcha
+      POSTGRES_PASSWORD: fitcha
+      POSTGRES_DB: fitcha
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:
