@@ -1,4 +1,3 @@
-/** Общая шапка всех экранов (как на макетах Э-03…Э-13) и место для содержимого страницы. */
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { initials } from "../labels";
@@ -19,18 +18,14 @@ export function Layout() {
           <NavLink to="/bugs" end={false}>
             Баги
           </NavLink>
-          <span className="topnav-disabled" title="Появится на неделе 3 (UC-06, Э-12)">
-            ПО и релизы
-          </span>
         </nav>
         <div className="topbar-right">
-          {/* Кнопка видна, только если пользователь тестировщик хотя бы в одном активном ПО (BR-04) */}
           {me.canCreateBugs && (
             <Link to="/bugs/new" className="btn btn-primary">
               + Новый баг
             </Link>
           )}
-          <span className="topbar-notif" title="Панель уведомлений Э-04 — неделя 4">
+          <span className="topbar-notif">
             Уведомления {me.unreadNotifications > 0 && <b className="count">{me.unreadNotifications}</b>}
           </span>
           <span className="avatar">{initials(me.user.fullName)}</span>
@@ -39,7 +34,6 @@ export function Layout() {
             className="btn btn-link"
             title="Войти другим пользователем и вернуться на эту же страницу"
             onClick={() => {
-              // Удобно для демонстрации: открыть баг, сменить пользователя и увидеть другие кнопки
               navigate("/login", { state: { from: location.pathname + location.search } });
               logout();
             }}

@@ -1,8 +1,3 @@
-/**
- * Перечисления МПП. Те же значения хранятся в БД (типы ENUM в db/init.sql)
- * и передаются в API. Подписи для интерфейса живут во фронтенде.
- */
-
 export const ROLES = ["MANAGER", "DEVELOPER", "TESTER"] as const;
 export type Role = (typeof ROLES)[number];
 

@@ -1,8 +1,3 @@
-/**
- * Шкала жизненного цикла в карточке бага (Э-06…Э-11):
- * Новый → Запланирован → В работе → На проверке → Закрыт.
- * «На доработке» показывается на месте шага «В работе», «Отклонён» — отдельной плашкой.
- */
 import type { BugStatus } from "../api/types";
 
 const STEPS: { label: string; statuses: BugStatus[] }[] = [
@@ -15,7 +10,7 @@ const STEPS: { label: string; statuses: BugStatus[] }[] = [
 
 export function Stepper({ status }: { status: BugStatus }) {
   if (status === "REJECTED") {
-    return <div className="stepper stepper-rejected">Баг отклонён — конечный статус, доступны только комментарии</div>;
+    return <div className="stepper stepper-rejected">Баг отклонён</div>;
   }
   const current = STEPS.findIndex((s) => s.statuses.includes(status));
   return (

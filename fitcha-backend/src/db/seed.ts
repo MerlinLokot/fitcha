@@ -1,11 +1,3 @@
-/**
- * Тестовые данные — условный пример из макетов и сквозного сценария:
- * «Магазин заказов», BUG-142, Иванов И., Петров А., Сидорова М., Кузнецов Д.
- * Запуск повторно безопасен: данные сначала удаляются.
- *
- * Роли подобраны так, чтобы на неделе 1 было видно, что права зависят от ПО (BR-01):
- *   Кузнецов — разработчик в «Магазине заказов», но разработчик и тестировщик в «Каталоге».
- */
 import { inTransaction, pool } from "./pool";
 import type { BugStatus, EventType, Priority, Role } from "../domain/enums";
 import { today } from "../services/clock";
@@ -30,7 +22,6 @@ const R = {
   cat10: "20000000-0000-4000-8000-000000000010",
 };
 
-/** Дата через n дней от сегодня (по часовому поясу системы), YYYY-MM-DD */
 function day(n: number): string {
   const d = new Date(today() + "T00:00:00Z");
   d.setUTCDate(d.getUTCDate() + n);
@@ -120,7 +111,6 @@ const BUGS: SeedBug[] = [
   },
 ];
 
-/** История: события на пути от «Новый» до нужного статуса (по таблице T1–T8). */
 function historyFor(b: SeedBug) {
   type Ev = { type: EventType; author: string; from: BugStatus | null; to: BugStatus | null; details?: string };
   const ev: Ev[] = [{ type: "CREATED", author: b.author, from: null, to: "NEW" }];
@@ -183,7 +173,6 @@ async function main() {
       [P.catalog, U.sidorova, ["TESTER"]],
       [P.landing, U.ivanov, ["MANAGER"]],
       [P.landing, U.sidorova, ["TESTER"]],
-      // Смирнова Е. — ни в одном ПО: проверка пустого состояния списка (АД-03)
     ];
     for (const [projectId, userId, roles] of members) {
       const { rows } = await db.query<{ id: string }>(
@@ -205,7 +194,6 @@ async function main() {
       [R.shop13, R.shop14, R.shop141, R.cat09, R.cat10, P.shop, P.catalog, day(14)],
     );
 
-    // Сначала все баги без ссылки на дубликат, потом ссылка (BUG-131 → BUG-141)
     for (const b of BUGS) {
       const created = `now() - interval '${b.daysAgo} days'`;
       await db.query(
@@ -234,10 +222,8 @@ async function main() {
     for (const b of BUGS.filter((x) => x.rejectionDuplicateOf)) {
       await db.query(`UPDATE bugs SET duplicate_of_id = $1 WHERE id = $2`, [b.rejectionDuplicateOf, b.id]);
     }
-    // Следующий новый баг получит номер BUG-143
     await db.query(`SELECT setval('bugs_id_seq', (SELECT max(id) FROM bugs))`);
 
-    // N-01 менеджеру о новых багах
     for (const b of BUGS.filter((x) => x.status === "NEW")) {
       await db.query(
         `INSERT INTO notifications (recipient_id, type, text, bug_id, project_id)

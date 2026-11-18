@@ -1,8 +1,3 @@
-/**
- * Типы данных API. Повторяют ответы сервера (вкладка «Архитектура и API»)
- * и перечисления МПП. Позже их можно вынести в общий пакет для фронта и бэка.
- */
-
 export type Role = "MANAGER" | "DEVELOPER" | "TESTER";
 export type ProjectStatus = "ACTIVE" | "ARCHIVED";
 export type Priority = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
@@ -119,7 +114,6 @@ export type BugEvent = {
   authorName: string;
 };
 
-/** Поля формы нового бага (BugDraft). */
 export type NewBug = {
   projectId: string;
   title: string;

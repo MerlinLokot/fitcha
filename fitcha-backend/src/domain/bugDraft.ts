@@ -1,10 +1,3 @@
-/**
- * BugDraft (МПП, часть 2) — объект-параметр «поля нового бага» и их проверка.
- * Ограничения — из словаря данных (таблица Bug). Шаг АД-07:
- * «Проверить права, обязательные поля, длину текста…».
- * Результат проверки — словарь «поле → сообщение», его фронтенд показывает
- * под полями формы (экран Э-05.1).
- */
 import { PRIORITIES, type Priority } from "./enums";
 
 export type BugDraft = {
@@ -25,7 +18,6 @@ export type DraftResult = { ok: true; draft: BugDraft } | { ok: false; fields: F
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Обрезает пробелы; пустую строку и не-строку превращает в null. */
 function text(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const t = value.trim();
@@ -42,7 +34,7 @@ function checkLength(
     if (opts.required) errors[field] = "Обязательное поле";
     return;
   }
-  const len = [...value].length; // считаем символы, а не байты
+  const len = [...value].length;
   if (opts.min !== undefined && len < opts.min) {
     errors[field] = `Не меньше ${opts.min} символов`;
   } else if (len > opts.max) {
@@ -72,7 +64,6 @@ export function validateBugDraft(input: unknown): DraftResult {
   checkLength(errors, "actualResult", actualResult, { required: true, max: 2000 });
   checkLength(errors, "environment", environment, { required: false, max: 255 });
 
-  // BR-06: по умолчанию «Средний»
   let priority: Priority = "MEDIUM";
   if (body.priority !== undefined && body.priority !== null && body.priority !== "") {
     if (PRIORITIES.includes(body.priority as Priority)) priority = body.priority as Priority;

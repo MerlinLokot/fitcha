@@ -1,4 +1,3 @@
-/* Стили по макетам Figma (Fitcha): светлый фон, белые карточки, синий акцент. */
 :root {
   --bg: #f4f5f7;
   --card: #ffffff;
@@ -71,7 +70,6 @@ a:hover {
   line-height: 1.5;
 }
 
-/* ---------- кнопки и поля ---------- */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -188,7 +186,6 @@ textarea:focus {
   padding: 18px;
 }
 
-/* ---------- шапка ---------- */
 .topbar {
   display: flex;
   align-items: center;
@@ -218,8 +215,7 @@ textarea:focus {
   gap: 4px;
   height: 100%;
 }
-.topnav a,
-.topnav-disabled {
+.topnav a {
   display: flex;
   align-items: center;
   padding: 0 12px;
@@ -230,10 +226,6 @@ textarea:focus {
 .topnav a.active {
   color: var(--primary);
   border-bottom-color: var(--primary);
-}
-.topnav-disabled {
-  color: #a0a5ad;
-  cursor: default;
 }
 .topbar-right {
   margin-left: auto;
@@ -279,7 +271,6 @@ textarea:focus {
   color: var(--muted);
 }
 
-/* ---------- вход ---------- */
 .login {
   max-width: 560px;
   margin: 60px auto;
@@ -318,7 +309,6 @@ textarea:focus {
   gap: 2px;
 }
 
-/* ---------- список багов (Э-03) ---------- */
 .list-layout {
   display: grid;
   grid-template-columns: 220px 1fr;
@@ -440,7 +430,6 @@ textarea:focus {
   cursor: default;
 }
 
-/* чипы статусов и приоритеты */
 .status {
   display: inline-block;
   padding: 3px 9px;
@@ -502,7 +491,6 @@ textarea:focus {
   background: #9aa0a6;
 }
 
-/* ---------- новый баг (Э-05) ---------- */
 .narrow {
   max-width: 900px;
 }
@@ -553,16 +541,6 @@ textarea:focus {
   color: var(--primary);
   font-weight: 600;
 }
-.dropzone {
-  border: 1px dashed #c9ced6;
-  border-radius: 6px;
-  padding: 18px;
-  text-align: center;
-  background: #fafbfc;
-}
-.dropzone-disabled {
-  color: var(--muted);
-}
 .form-actions {
   display: flex;
   align-items: center;
@@ -579,7 +557,6 @@ textarea:focus {
   margin: 40px auto;
 }
 
-/* ---------- карточка бага (Э-06) ---------- */
 .bug-heading {
   margin-bottom: 8px;
 }

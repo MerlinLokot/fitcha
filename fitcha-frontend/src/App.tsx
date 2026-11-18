@@ -1,4 +1,3 @@
-/** Маршруты приложения: адрес страницы → экран из макетов. */
 import { Navigate, Route, Routes, Link } from "react-router-dom";
 import { RequireAuth } from "./auth/RequireAuth";
 import { Layout } from "./components/Layout";
@@ -18,10 +17,8 @@ export function App() {
         }
       >
         <Route path="/" element={<Navigate to="/bugs" replace />} />
-        <Route path="/bugs" element={<BugListPage />} /> {/* Э-03 */}
-        <Route path="/bugs/new" element={<NewBugPage />} /> {/* Э-05, Э-05.1 */}
-        {/* Карточка бага Э-06…Э-11 пока отключена: адрес ведёт в список.
-            Чтобы вернуть — element={<BugPage />} (файл pages/BugPage.tsx сохранён) */}
+        <Route path="/bugs" element={<BugListPage />} />
+        <Route path="/bugs/new" element={<NewBugPage />} />
         <Route path="/bugs/:id" element={<Navigate to="/bugs" replace />} />
         <Route
           path="*"

@@ -1,9 +1,3 @@
-/**
- * ВРЕМЕННЫЙ экран входа (неделя 1) — на месте Э-01.
- * Пользователь выбирается из списка, без пароля. Так на защите можно быстро
- * переключаться между ролями и показать, что меняются права и кнопки.
- * На неделе 2 его заменят настоящие Э-01 «Вход» и Э-02 «Регистрация».
- */
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { getDevUsers } from "../api/endpoints";
@@ -28,7 +22,7 @@ export function LoginPage() {
 
   async function choose(id: string) {
     await login(id);
-    navigate(from, { replace: true }); // АД-02: вернуть на запомненный адрес
+    navigate(from, { replace: true });
   }
 
   return (
@@ -37,8 +31,7 @@ export function LoginPage() {
       <div className="card login-card">
         <h1>Вход</h1>
         <p className="muted">
-          Временный вход для недели 1: выберите пользователя. Регистрация и вход по паролю (Э-01, Э-02)
-          появятся на неделе 2.
+          Выберите пользователя, под которым хотите войти.
         </p>
         {error && <div className="banner banner-error">{error}</div>}
         <ul className="user-list">

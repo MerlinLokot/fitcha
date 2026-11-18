@@ -1,4 +1,3 @@
-/** Компоненты из библиотеки макетов: чип статуса и приоритет с цветной точкой. */
 import type { BugStatus, Priority } from "../api/types";
 import { PRIORITY_LABEL, STATUS_LABEL } from "../labels";
 

@@ -1,18 +1,9 @@
-/**
- * ВРЕМЕННЫЙ вход (неделя 1). Пользователь выбирается на экране входа,
- * и фронтенд передаёт его id в заголовке X-User-Id.
- *
- * На неделе 2 эту функцию заменит проверка JWT из заголовка
- * Authorization: Bearer <token> (UC-01, UC-02, АД-01, АД-02). Маршруты при этом
- * не изменятся: они по-прежнему будут брать пользователя из req.user.
- */
 import type { NextFunction, Request, Response } from "express";
 import { pool } from "../db/pool";
 import { findUserById, type User } from "../repositories/userRepository";
 import { ApiError } from "./errors";
 
 declare global {
-  // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
       user?: User;
@@ -30,7 +21,6 @@ export async function requireUser(req: Request, _res: Response, next: NextFuncti
   next();
 }
 
-/** Пользователь текущего запроса (после requireUser он всегда есть). */
 export function currentUser(req: Request): User {
   if (!req.user) throw new ApiError("UNAUTHORIZED", "Войдите в систему");
   return req.user;

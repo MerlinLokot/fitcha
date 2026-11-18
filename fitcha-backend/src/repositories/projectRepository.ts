@@ -1,4 +1,3 @@
-/** Хранилище ПО, участников и релизов (projects, project_members, project_member_roles, releases). */
 import type { Db } from "../db/pool";
 import type { ProjectStatus, Role } from "../domain/enums";
 
@@ -11,7 +10,6 @@ export type ProjectRow = {
   createdAt: string;
 };
 
-/** Роли пользователя в ПО. Пустой массив — не участник. */
 export async function findRoles(db: Db, projectId: string, userId: string): Promise<Role[]> {
   const { rows } = await db.query<{ role: Role }>(
     `SELECT r.role
@@ -33,7 +31,6 @@ export async function findProjectById(db: Db, id: string): Promise<ProjectRow | 
   return rows[0] ?? null;
 }
 
-/** ProjectSummary из API: id, name, status, myRoles, openBugs. Только ПО, где пользователь участник (BR-03). */
 export async function listProjectsForUser(db: Db, userId: string, includeArchived: boolean) {
   const { rows } = await db.query<{
     id: string;
@@ -84,7 +81,6 @@ export async function listMembers(db: Db, projectId: string) {
   return rows;
 }
 
-/** Адресаты N-01: менеджеры ПО. */
 export async function findManagerIds(db: Db, projectId: string): Promise<string[]> {
   const { rows } = await db.query<{ userId: string }>(
     `SELECT m.user_id AS "userId"

@@ -1,10 +1,3 @@
-/**
- * Карточка бага: Э-06 и её варианты по статусу (Э-08…Э-11).
- * АД-03: «Проверить доступ, вычислить доступные действия (allowedActions)».
- *
- * Неделя 1: карточка только показывает данные и список доступных действий,
- * который вычисляет сервер (BugWorkflow). Сами действия (СД-2) подключаются на неделе 2.
- */
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { ApiError } from "../api/client";
@@ -35,7 +28,6 @@ export function BugPage() {
   useEffect(() => {
     setBug(null);
     setError(null);
-    // Два запроса параллельно: карточка и история
     Promise.all([getBug(id!), getBugHistory(id!)])
       .then(([b, h]) => {
         setBug(b);
@@ -45,7 +37,6 @@ export function BugPage() {
   }, [id]);
 
   if (error) {
-    // АД-03: [не участник] → «Нет доступа к этому багу» (403); нет бага → 404
     return (
       <div className="empty-state card">
         <h2>{error.status === 403 ? "Нет доступа к этому багу" : error.status === 404 ? "Баг не найден" : "Ошибка"}</h2>
@@ -56,7 +47,6 @@ export function BugPage() {
   }
   if (!bug) return <div className="page-loading">Загрузка…</div>;
 
-  // Кнопки переходов (без комментария и файла — у них своё место на карточке)
   const actions = bug.allowedActions.filter((a) => a !== "COMMENT" && a !== "ADD_ATTACHMENT");
 
   return (
@@ -111,7 +101,7 @@ export function BugPage() {
               </>
             )}
             <h4>Вложения</h4>
-            <p className="muted small">Вложения (UC-08) появятся на неделе 3</p>
+            <p className="muted small">Вложений нет</p>
           </div>
 
           <div className="card">
@@ -125,7 +115,7 @@ export function BugPage() {
             </div>
             <div className="section">
               {tab === "comments" ? (
-                <p className="muted">Комментарии (UC-04, АД-04) появятся на неделе 3</p>
+                <p className="muted">Комментариев пока нет</p>
               ) : (
                 <ul className="history">
                   {history.map((e) => (
@@ -166,15 +156,11 @@ export function BugPage() {
                       key={a}
                       className={a === "REJECT" || a === "RETURN" ? "btn btn-danger-outline" : "btn btn-primary"}
                       disabled
-                      title="Действие подключается на неделе 2 (СД-2)"
                     >
                       {ACTION_LABEL[a]}
                     </button>
                   ))}
                 </div>
-                <p className="muted small">
-                  Список вычислил сервер (BugWorkflow.allowedActions). Сами действия — неделя 2.
-                </p>
               </>
             )}
           </div>

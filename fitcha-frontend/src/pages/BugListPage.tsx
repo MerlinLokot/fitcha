@@ -1,8 +1,3 @@
-/**
- * Э-03 «Список багов» — UC-03, АД-03 «Просмотр багов».
- * Вкладка, фильтры, поиск, сортировка и страница хранятся в адресе страницы
- * (заметка на АД-03), поэтому ссылку на отфильтрованный список можно отправить коллеге.
- */
 import { useEffect, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { listBugs } from "../api/endpoints";
@@ -25,7 +20,6 @@ const SORTS = [
   { id: "number", label: "по номеру" },
 ];
 
-/** Параметры адреса страницы → параметры запроса GET /bugs */
 function toApiParams(sp: URLSearchParams): URLSearchParams {
   const p = new URLSearchParams();
   for (const key of ["projectId", "status", "priority", "q", "sort", "order", "page", "overdue"]) {
@@ -42,16 +36,14 @@ function toApiParams(sp: URLSearchParams): URLSearchParams {
 export function BugListPage() {
   const { me } = useAuth();
   const location = useLocation();
-  // Пришли со страницы «Новый баг»: показать, какой баг создан
   const created = (location.state as { created?: string } | null)?.created;
   const [sp, setSp] = useSearchParams();
   const [data, setData] = useState<Page<BugListItem> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState(sp.get("q") ?? "");
 
-  // Загружаем список при каждом изменении адреса страницы
   useEffect(() => {
-    let cancelled = false; // ответ на устаревший запрос не должен перезаписать новый
+    let cancelled = false;
     setError(null);
     listBugs(toApiParams(sp))
       .then((d) => !cancelled && setData(d))
@@ -61,7 +53,6 @@ export function BugListPage() {
     };
   }, [sp]);
 
-  // Поиск: обновляем адрес через 300 мс после последнего нажатия клавиши
   useEffect(() => {
     const t = setTimeout(() => {
       if ((sp.get("q") ?? "") !== search) update({ q: search || null });
@@ -69,7 +60,6 @@ export function BugListPage() {
     return () => clearTimeout(t);
   }, [search]);
 
-  /** Изменить параметры адреса; при смене фильтров возвращаемся на первую страницу */
   function update(changes: Record<string, string | null>, keepPage = false) {
     const next = new URLSearchParams(sp);
     for (const [k, v] of Object.entries(changes)) {
@@ -80,7 +70,6 @@ export function BugListPage() {
     setSp(next);
   }
 
-  /** Чекбоксы: отсутствие параметра = выбраны все значения */
   function toggle<T extends string>(key: string, all: readonly T[], value: T) {
     const current = sp.get(key) ? (sp.get(key)!.split(",") as T[]) : [...all];
     const next = current.includes(value) ? current.filter((v) => v !== value) : [...current, value];
@@ -89,12 +78,11 @@ export function BugListPage() {
   const checked = (key: string, value: string) => !sp.get(key) || sp.get(key)!.split(",").includes(value);
 
   if (me && me.projects.length === 0) {
-    // АД-03: [нет ни одного ПО]
     return (
       <div className="empty-state card">
         <h2>Вы пока не участник ни одного ПО</h2>
         <p className="muted">
-          Попросите менеджера проекта добавить вас в команду. Создание своего ПО (UC-06) появится на неделе 3.
+          Попросите менеджера проекта добавить вас в команду.
         </p>
       </div>
     );
@@ -206,7 +194,6 @@ export function BugListPage() {
             </thead>
             <tbody>
               {data?.items.map((b) => (
-                // Карточка бага (Э-06) пока отключена — строка не кликается
                 <tr key={b.id}>
                   <td>
                     <span className="bug-key">{b.key}</span>

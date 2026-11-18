@@ -1,10 +1,3 @@
-/**
- * Э-05 «Новый баг» и Э-05.1 «Ошибки валидации» — UC-07, АД-07, СД-1.
- *
- * Поля проверяет сервер (BugDraft) — единственный источник правил.
- * Если он ответил 400, форма показывает баннер с числом ошибок и тексты под полями (Э-05.1),
- * а введённые данные остаются на месте (заметка к АД-07).
- */
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError } from "../api/client";
@@ -21,7 +14,7 @@ const EMPTY: NewBug = {
   expectedResult: "",
   actualResult: "",
   environment: "",
-  priority: "MEDIUM", // BR-06
+  priority: "MEDIUM",
   foundInReleaseId: "",
 };
 
@@ -29,7 +22,6 @@ export function NewBugPage() {
   const { me, refresh } = useAuth();
   const navigate = useNavigate();
 
-  // АД-07: «в списке ПО — только активные ПО, где пользователь тестировщик»
   const projects = (me?.projects ?? []).filter((p) => p.status === "ACTIVE" && p.myRoles.includes("TESTER"));
 
   const [form, setForm] = useState<NewBug>({ ...EMPTY, projectId: projects.length === 1 ? projects[0].id : "" });
@@ -38,7 +30,6 @@ export function NewBugPage() {
   const [banner, setBanner] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // Релизы выбранного ПО для поля «Найден в релизе»
   useEffect(() => {
     setReleases([]);
     if (!form.projectId) return;
@@ -47,7 +38,6 @@ export function NewBugPage() {
       .catch(() => setReleases([]));
   }, [form.projectId]);
 
-  /** Изменение поля: значение в форму, ошибку под этим полем убираем */
   function set<K extends keyof NewBug>(key: K, value: NewBug[K]) {
     setForm((f) => ({ ...f, [key]: value, ...(key === "projectId" ? { foundInReleaseId: "" } : {}) }));
     setFieldErrors(({ [key]: _removed, ...rest }) => rest);
@@ -58,16 +48,14 @@ export function NewBugPage() {
     setSaving(true);
     setBanner(null);
     try {
-      const bug = await createBug(form); // СД-1: создатьБаг(поля)
-      await refresh(); // обновить счётчики в шапке
-      navigate("/bugs", { state: { created: bug.key } }); // СД-1: 201 → пока в список (карточка Э-06 отключена)
+      const bug = await createBug(form);
+      await refresh();
+      navigate("/bugs", { state: { created: bug.key } });
     } catch (err) {
       if (err instanceof ApiError && err.code === "VALIDATION_ERROR") {
-        // Э-05.1: баннер с числом ошибок и тексты под полями
         setFieldErrors(err.fields);
         setBanner(`Баг не создан. ${err.message}`);
       } else {
-        // 403: «Нет прав на создание бага» — данные остаются в форме
         setBanner((err as Error).message);
       }
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -80,7 +68,7 @@ export function NewBugPage() {
     return (
       <div className="empty-state card">
         <h2>Нет ПО, где вы тестировщик</h2>
-        <p className="muted">Баг создаёт участник с ролью «Тестировщик» в активном ПО (BR-04).</p>
+        <p className="muted">Создавать баги может только участник с ролью «Тестировщик» в активном ПО.</p>
         <Link to="/bugs">Вернуться к списку</Link>
       </div>
     );
@@ -204,12 +192,6 @@ export function NewBugPage() {
           onChange={(e) => set("environment", e.target.value)}
         />
         {err("environment")}
-
-        <label className="field-label">Логи и скриншоты</label>
-        <div className="dropzone dropzone-disabled">
-          Прикрепление файлов (UC-08) появится на неделе 3
-          <div className="muted small">PNG, JPG, GIF, WEBP, TXT, LOG, JSON, PDF, ZIP · до 10 МБ на файл · не более 10 файлов</div>
-        </div>
 
         <div className="form-actions">
           <button type="submit" className="btn btn-primary" disabled={saving}>

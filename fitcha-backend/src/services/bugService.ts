@@ -1,8 +1,3 @@
-/**
- * Сервис багов: сценарии UC-03 (просмотр) и UC-07 (создание бага).
- * Сервис соединяет правила (domain) и хранилища (repositories) и решает,
- * что выполняется в одной транзакции. HTTP он не знает.
- */
 import { inTransaction, pool } from "../db/pool";
 import { canCreateBug, canView, type Membership } from "../domain/accessPolicy";
 import { validateBugDraft } from "../domain/bugDraft";
@@ -19,7 +14,6 @@ function membership(userId: string, roles: Role[]): Membership {
   return { userId, roles: new Set(roles) };
 }
 
-/** BugDetails из API: карточка бага + allowedActions для текущего пользователя. */
 function toDetails(b: bugs.BugRow, me: Membership) {
   return {
     id: b.id,
@@ -55,22 +49,11 @@ function toDetails(b: bugs.BugRow, me: Membership) {
   };
 }
 
-/**
- * UC-07 «Создать баг» — АД-07 и СД-1.
- * Шаги совпадают с сообщениями диаграммы последовательности СД-1 (:Сервер):
- *  «проверить права и поля»                 → [есть ошибки] «400 / 403: список ошибок»
- *  «сохранить баг, файлы, событие «Создан»» → одной транзакцией (файлы — неделя 3)
- *  «BUG-N»                                  → номер выдаёт база (RETURNING id)
- *  «уведомления N-01 менеджерам ПО»
- *  «201: карточка бага»
- */
 export async function createBug(userId: string, body: unknown) {
-  // СД-1 «проверить права и поля»: сначала поля (BugDraft) …
   const result = validateBugDraft(body);
   if (!result.ok) throw validationError(result.fields);
   const draft = result.draft;
 
-  // … и права (AccessPolicy, BR-04)
   const project = await projects.findProjectById(pool, draft.projectId);
   const roles = project ? await projects.findRoles(pool, project.id, userId) : [];
   const me = membership(userId, roles);
@@ -81,13 +64,10 @@ export async function createBug(userId: string, body: unknown) {
     throw validationError({ foundInReleaseId: "Релиз не из этого ПО" });
   }
 
-  // СД-1 [данные верны]: «сохранить баг, файлы, событие «Создан»» и «уведомления N-01» —
-  // всё сохраняется вместе или ничего (нефункциональное требование «Целостность»)
   const bugId = await inTransaction(async (tx) => {
     const id = await bugs.insertBug(tx, draft, userId);
     await bugs.insertEvent(tx, { bugId: id, authorId: userId, type: "CREATED", toStatus: "NEW" });
 
-    // N-01 «Создан баг» → менеджерам ПО; автор о своём действии не уведомляется
     const author = await findUserById(tx, userId);
     const text = `${author!.fullName} создал(а) ${bugKey(id)} «${draft.title}» в ${project.name}`;
     for (const managerId of await projects.findManagerIds(tx, project.id)) {
@@ -103,20 +83,17 @@ export async function createBug(userId: string, body: unknown) {
     return id;
   });
 
-  // СД-1 «201: карточка бага» → интерфейс открывает Э-06
   return toDetails((await bugs.findBugById(pool, bugId))!, me);
 }
 
-/** UC-03: открыть карточку бага (АД-03, ветка «Нажать на строку бага»). */
 export async function getBug(userId: string, id: number) {
   const bug = await bugs.findBugById(pool, id);
   if (!bug) throw notFound("Баг не найден");
   const me = membership(userId, await projects.findRoles(pool, bug.projectId, userId));
-  if (!canView(me)) throw forbidden("Нет доступа к этому багу"); // АД-03: [не участник]
+  if (!canView(me)) throw forbidden("Нет доступа к этому багу");
   return toDetails(bug, me);
 }
 
-/** История бага (BugEvent) — вкладка «История» карточки. */
 export async function getHistory(userId: string, id: number) {
   const bug = await bugs.findBugById(pool, id);
   if (!bug) throw notFound("Баг не найден");
@@ -125,7 +102,6 @@ export async function getHistory(userId: string, id: number) {
   return bugs.listEvents(pool, id);
 }
 
-/** UC-03: список багов (Э-03). Page<BugListItem> = {items, page, size, total}. */
 export async function listBugs(filters: Omit<bugs.BugFilters, "today">) {
   const t = today();
   const { rows, total } = await bugs.listBugs(pool, { ...filters, today: t });
@@ -140,7 +116,7 @@ export async function listBugs(filters: Omit<bugs.BugFilters, "today">) {
       status: r.status,
       assignee: r.assigneeId ? { id: r.assigneeId, fullName: r.assigneeName! } : null,
       deadline: r.deadline,
-      overdue: isOverdue(r.status, r.deadline, t), // АД-03: «просроченные выделить красным»
+      overdue: isOverdue(r.status, r.deadline, t),
       createdAt: r.createdAt,
     })),
     page: filters.page,

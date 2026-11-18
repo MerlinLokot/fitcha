@@ -1,4 +1,3 @@
-/** Хранилище пользователей (таблица users). Только SQL, без правил. */
 import type { Db } from "../db/pool";
 import type { Role } from "../domain/enums";
 
@@ -13,7 +12,6 @@ export async function findUserById(db: Db, id: string): Promise<User | null> {
   return rows[0] ?? null;
 }
 
-/** Для временного входа (неделя 1): все пользователи и их роли по ПО. */
 export async function listUsersWithMemberships(db: Db) {
   const { rows } = await db.query<
     User & { memberships: { projectName: string; roles: Role[] }[] | null }

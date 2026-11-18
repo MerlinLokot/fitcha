@@ -1,9 +1,3 @@
-/**
- * Обёртка над fetch для всех запросов к /api.
- * - добавляет заголовок с текущим пользователем (временный вход недели 1);
- * - превращает ответ с ошибкой в ApiError с code, message и fields.
- */
-
 const USER_KEY = "fitcha.userId";
 
 export function getUserId(): string | null {
@@ -19,11 +13,9 @@ export function setUserId(id: string | null) {
     if (id) localStorage.setItem(USER_KEY, id);
     else localStorage.removeItem(USER_KEY);
   } catch {
-    /* localStorage недоступен — просто не запоминаем */
   }
 }
 
-/** Ошибка API в едином формате {code, message, fields}. */
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -38,7 +30,6 @@ export class ApiError extends Error {
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const headers: Record<string, string> = {};
   const userId = getUserId();
-  // ВРЕМЕННО: на неделе 2 здесь будет Authorization: Bearer <token>
   if (userId) headers["X-User-Id"] = userId;
   if (init.body !== undefined) headers["Content-Type"] = "application/json";
 

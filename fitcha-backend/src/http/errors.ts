@@ -1,8 +1,3 @@
-/**
- * Ошибки API. Тело ошибки всегда одно (раздел «Коды ошибок API»):
- *   {"code": "...", "message": "текст для пользователя", "fields": {"поле": "сообщение"}}
- * fields есть только у 400.
- */
 import type { NextFunction, Request, Response } from "express";
 import type { FieldErrors } from "../domain/bugDraft";
 
@@ -51,13 +46,11 @@ function plural(n: number, one: string, few: string, many: string) {
   return many;
 }
 
-/** Последний обработчик Express: превращает любую ошибку в ответ нужного формата. */
 export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction) {
   if (err instanceof ApiError) {
     res.status(err.status).json({ code: err.code, message: err.message, fields: err.fields });
     return;
   }
-  // Сломанный JSON в теле запроса
   if (err instanceof SyntaxError && "body" in err) {
     res.status(400).json({ code: "VALIDATION_ERROR", message: "Некорректный JSON в теле запроса" });
     return;

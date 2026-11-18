@@ -1,4 +1,3 @@
-/** Хранилище уведомлений (notifications). Экран Э-04 появится на неделе 4. */
 import type { Db } from "../db/pool";
 import type { NotificationType } from "../domain/enums";
 

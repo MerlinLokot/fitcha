@@ -1,4 +1,3 @@
-/** Сервис ПО и текущего пользователя: GET /me, GET /projects, GET /projects/{id}. */
 import { pool } from "../db/pool";
 import { canCreateBug, canManage, canView } from "../domain/accessPolicy";
 import { forbidden, notFound } from "../http/errors";
@@ -6,7 +5,6 @@ import * as projects from "../repositories/projectRepository";
 import { countUnread } from "../repositories/notificationRepository";
 import { findUserById } from "../repositories/userRepository";
 
-/** GET /me: пользователь, его ПО и роли, canCreateBugs (показывать ли «+ Новый баг»). */
 export async function getMe(userId: string) {
   const user = await findUserById(pool, userId);
   const list = await projects.listProjectsForUser(pool, userId, true);
@@ -25,7 +23,6 @@ export async function listProjects(userId: string, includeArchived: boolean) {
   return projects.listProjectsForUser(pool, userId, includeArchived);
 }
 
-/** GET /projects/{id}: ПО, участники, релизы + что может текущий пользователь. */
 export async function getProject(userId: string, projectId: string) {
   const project = await projects.findProjectById(pool, projectId);
   if (!project) throw notFound("ПО не найдено");

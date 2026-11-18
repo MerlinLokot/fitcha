@@ -1,4 +1,3 @@
-/** Хранилище багов и их истории (bugs, bug_events). Только SQL, без правил. */
 import type { Db } from "../db/pool";
 import type { BugDraft } from "../domain/bugDraft";
 import type {
@@ -9,7 +8,6 @@ import type {
   RejectionReason,
 } from "../domain/enums";
 
-/** Строка бага со всем, что нужно карточке (Э-06). */
 export type BugRow = {
   id: number;
   version: number;
@@ -68,7 +66,6 @@ export async function findBugById(db: Db, id: number): Promise<BugRow | null> {
   return rows[0] ?? null;
 }
 
-/** Сохранить новый баг. Статус NEW и version 0 ставит база (значения по умолчанию). */
 export async function insertBug(db: Db, draft: BugDraft, authorId: string): Promise<number> {
   const { rows } = await db.query<{ id: number }>(
     `INSERT INTO bugs (project_id, title, description, steps_to_reproduce, expected_result,
@@ -130,20 +127,14 @@ export async function listEvents(db: Db, bugId: number) {
   return rows;
 }
 
-// ---------------------------------------------------------------------------
-// Список багов (Э-03, АД-03): фильтры, поиск, сортировка, страницы
-// ---------------------------------------------------------------------------
-
 export type BugFilters = {
   userId: string;
   today: string;
   projectId?: string;
   statuses?: BugStatus[];
   priorities?: Priority[];
-  /** "me" | "none" | id пользователя */
   assignee?: string;
   authorMe?: boolean;
-  /** Вкладка «Ожидают проверки»: на проверке, я тестировщик ПО и не ответственный */
   awaitingReview?: boolean;
   overdue?: boolean;
   q?: string;
@@ -175,7 +166,6 @@ const SORT_SQL: Record<BugFilters["sort"], string> = {
 };
 
 export async function listBugs(db: Db, f: BugFilters) {
-  // Все значения от пользователя передаются параметрами $1, $2…, а не вклеиваются в SQL.
   const params: unknown[] = [f.userId];
   const where: string[] = [];
   const p = (value: unknown) => {
@@ -203,7 +193,6 @@ export async function listBugs(db: Db, f: BugFilters) {
     else where.push(`b.title ILIKE ${p("%" + f.q.trim().replace(/[\\%_]/g, "\\$&") + "%")}`);
   }
 
-  // BR-03: только баги тех ПО, где пользователь участник (JOIN по project_members)
   const from = `
     FROM bugs b
     JOIN project_members me ON me.project_id = b.project_id AND me.user_id = $1

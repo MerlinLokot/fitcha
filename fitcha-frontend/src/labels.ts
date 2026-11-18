@@ -1,7 +1,3 @@
-/**
- * Подписи перечислений для интерфейса (раздел «Перечисления»):
- * в БД и API хранятся коды, в интерфейсе показываются подписи.
- */
 import type { BugAction, BugStatus, EventType, Priority, RejectionReason, Role } from "./api/types";
 
 export const STATUS_LABEL: Record<BugStatus, string> = {
@@ -61,14 +57,12 @@ export const REJECTION_LABEL: Record<RejectionReason, string> = {
   WONT_FIX: "Не будет исправлен",
 };
 
-/** 2026-11-19 → 19.11.2026 */
 export function formatDate(iso: string | null): string {
   if (!iso) return "—";
   const [y, m, d] = iso.slice(0, 10).split("-");
   return `${d}.${m}.${y}`;
 }
 
-/** Время события по местному часовому поясу: 19.11.2026 10:12 */
 export function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString("ru-RU", {
     day: "2-digit",
@@ -79,7 +73,6 @@ export function formatDateTime(iso: string): string {
   });
 }
 
-/** «Иванов И.» → «ИИ» для аватара */
 export function initials(fullName: string): string {
   return fullName
     .split(/\s+/)
