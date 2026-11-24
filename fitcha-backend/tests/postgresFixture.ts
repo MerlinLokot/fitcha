@@ -1,8 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
+import { applyMigrations } from "../src/db/migrations";
 
 export const testDatabaseUrl = process.env.TEST_DATABASE_URL;
+
+export async function migrateTestSchema(db: Pool) {
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    await applyMigrations(client);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
 
 export async function createTestSchema() {
   if (!testDatabaseUrl) throw new Error("Set TEST_DATABASE_URL to a separate PostgreSQL test database.");

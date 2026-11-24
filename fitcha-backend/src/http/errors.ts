@@ -4,6 +4,7 @@ import type { FieldErrors } from "../domain/bugDraft";
 export type ErrorCode =
   | "VALIDATION_ERROR"
   | "UNAUTHORIZED"
+  | "LOGIN_BLOCKED"
   | "FORBIDDEN"
   | "NOT_FOUND"
   | "INVALID_TRANSITION"
@@ -12,6 +13,7 @@ export type ErrorCode =
 const STATUS: Record<ErrorCode, number> = {
   VALIDATION_ERROR: 400,
   UNAUTHORIZED: 401,
+  LOGIN_BLOCKED: 429,
   FORBIDDEN: 403,
   NOT_FOUND: 404,
   INVALID_TRANSITION: 409,
