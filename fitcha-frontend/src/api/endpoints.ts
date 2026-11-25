@@ -3,15 +3,16 @@ import type {
   BugDetails,
   BugEvent,
   BugListItem,
-  DevUser,
   Me,
   NewBug,
   Page,
   ProjectDetails,
 } from "./types";
 
-export const getDevUsers = () => api<DevUser[]>("/dev/users");
 export const getMe = () => api<Me>("/me");
+export const signIn = (email: string, password: string) =>
+  api<void>("/auth/login", { method: "POST", body: { email, password } });
+export const signOut = () => api<void>("/auth/logout", { method: "POST" });
 
 export const getProject = (id: string) => api<ProjectDetails>(`/projects/${id}`);
 

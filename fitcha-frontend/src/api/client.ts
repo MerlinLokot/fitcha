@@ -1,21 +1,3 @@
-const USER_KEY = "fitcha.userId";
-
-export function getUserId(): string | null {
-  try {
-    return localStorage.getItem(USER_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function setUserId(id: string | null) {
-  try {
-    if (id) localStorage.setItem(USER_KEY, id);
-    else localStorage.removeItem(USER_KEY);
-  } catch {
-  }
-}
-
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -29,14 +11,13 @@ export class ApiError extends Error {
 
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const headers: Record<string, string> = {};
-  const userId = getUserId();
-  if (userId) headers["X-User-Id"] = userId;
   if (init.body !== undefined) headers["Content-Type"] = "application/json";
 
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       method: init.method ?? "GET",
+      credentials: "same-origin",
       headers,
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
     });

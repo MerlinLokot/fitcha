@@ -2,16 +2,16 @@ import cors from "cors";
 import express from "express";
 import { config } from "./config";
 import { pool } from "./db/pool";
-import { requireUser, currentUser } from "./http/auth";
+import { requireUser, currentUser, requireTrustedOrigin } from "./http/auth";
 import { errorHandler, ApiError } from "./http/errors";
 import { bugRoutes } from "./http/routes/bugRoutes";
 import { projectRoutes } from "./http/routes/projectRoutes";
-import { listUsersWithMemberships } from "./repositories/userRepository";
+import { authRoutes } from "./http/routes/authRoutes";
 import { getMe } from "./services/projectService";
 
 export function createApp() {
   const app = express();
-  app.use(cors({ origin: config.corsOrigin }));
+  app.use(cors({ origin: config.corsOrigin, credentials: true }));
   app.use(express.json({ limit: "1mb" }));
 
   app.use((req, res, next) => {
@@ -26,9 +26,8 @@ export function createApp() {
     await pool.query("SELECT 1");
     res.json({ status: "ok" });
   });
-  api.get("/dev/users", async (_req, res) => {
-    res.json(await listUsersWithMemberships(pool));
-  });
+  api.use(requireTrustedOrigin);
+  api.use("/auth", authRoutes);
 
   api.use(requireUser);
   api.get("/me", async (req, res) => {
