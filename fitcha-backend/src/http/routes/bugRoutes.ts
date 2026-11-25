@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { BUG_STATUSES, PRIORITIES, type BugStatus, type Priority } from "../../domain/enums";
+import { parseBugId } from "../../domain/bugActionInput";
 import * as bugService from "../../services/bugService";
 import { executeBugAction } from "../../services/bugActionService";
 import { isStageCommand, stageCommands } from "../../services/bugCommands";
@@ -16,8 +17,8 @@ function listParam<T extends string>(value: unknown, allowed: readonly T[]): T[]
 }
 
 function bugId(raw: string): number {
-  const id = Number(String(raw).replace(/^BUG-/i, ""));
-  if (!Number.isInteger(id) || id <= 0) throw new ApiError("NOT_FOUND", "Баг не найден");
+  const id = parseBugId(raw);
+  if (id === null) throw new ApiError("NOT_FOUND", "Баг не найден");
   return id;
 }
 

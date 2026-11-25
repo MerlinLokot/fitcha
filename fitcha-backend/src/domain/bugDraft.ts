@@ -34,6 +34,10 @@ function checkLength(
     if (opts.required) errors[field] = "Обязательное поле";
     return;
   }
+  if (value.includes("\0")) {
+    errors[field] = "Поле содержит недопустимый символ";
+    return;
+  }
   const len = [...value].length;
   if (opts.min !== undefined && len < opts.min) {
     errors[field] = `Не меньше ${opts.min} символов`;

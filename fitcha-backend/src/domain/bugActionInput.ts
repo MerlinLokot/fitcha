@@ -32,7 +32,7 @@ export function planFields(input: Record<string, unknown>, today: string, curren
     : { ok: true as const, plan: { assigneeId, deadline, priority, planningBasis } };
 }
 
-function asBugId(value: unknown): number | null {
+export function parseBugId(value: unknown): number | null {
   const match = typeof value === "string" ? /^(?:BUG-)?([0-9]+)$/i.exec(value.trim()) : null;
   const id = typeof value === "number" ? value : Number(match?.[1]);
   return Number.isSafeInteger(id) && id > 0 ? id : null;
@@ -43,7 +43,7 @@ export function rejectionFields(input: Record<string, unknown>) {
   const rejectionReason = input.rejectionReason as RejectionReason;
   if (!REJECTION_REASONS.includes(rejectionReason)) fields.rejectionReason = "Выберите причину отклонения";
   const planningBasis = readBasis(input.planningBasis, fields);
-  const duplicateOfId = rejectionReason === "DUPLICATE" ? asBugId(input.duplicateOfId) : null;
+  const duplicateOfId = rejectionReason === "DUPLICATE" ? parseBugId(input.duplicateOfId) : null;
   if (rejectionReason === "DUPLICATE" && duplicateOfId === null) {
     fields.duplicateOfId = "Укажите номер исходного бага";
   }

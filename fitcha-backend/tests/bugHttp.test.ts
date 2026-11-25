@@ -240,4 +240,44 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
       await app.db.query("UPDATE projects SET status='ACTIVE' WHERE id=$1", [project]);
     }
   });
+
+  it("commits just one competing HTTP action and exposes only the actions of this stage", async () => {
+    const id = await openBug();
+    expect(await (await get(`/bugs/${id}`, manager)).json()).toMatchObject({ allowedActions: ["PLAN", "REJECT"] });
+    expect((await action(id, manager, { action: "CLOSE", version: 0 })).status).toBe(400);
+    const results = await Promise.all([
+      action(id, manager, plan()),
+      action(id, tester, { action: "REJECT", version: 0, rejectionReason: "WONT_FIX", planningBasis: "Keep current behavior" }),
+    ]);
+    expect(results.map(({ status }) => status).sort()).toEqual([200, 409]);
+    const final = await results.find(({ status }) => status === 200)!.json();
+    expect(final.version).toBe(1);
+    const events = await (await get(`/bugs/${id}/history`, manager)).json();
+    expect(events).toHaveLength(2);
+    expect(events[1]).toMatchObject({ fromStatus: "NEW", toStatus: final.status });
+    const { rows } = await app.db.query("SELECT type FROM notifications WHERE bug_id=$1 AND type <> 'BUG_CREATED'", [id]);
+    expect(rows).toEqual(final.status === "PLANNED" ? [{ type: "BUG_ASSIGNED" }] : []);
+  });
+
+  it("rolls back all changes when the history write fails", async () => {
+    const id = await openBug();
+    await app.db.query("ALTER TABLE bug_events ADD CONSTRAINT test_fail_event CHECK (type <> 'PLANNED') NOT VALID");
+    try {
+      expect((await action(id, manager, plan())).status).toBe(500);
+    } finally {
+      await app.db.query("ALTER TABLE bug_events DROP CONSTRAINT test_fail_event");
+    }
+    const current = await (await get(`/bugs/${id}`, manager)).json();
+    expect(current).toMatchObject({ status: "NEW", version: 0, assignee: null });
+    expect((await app.db.query("SELECT type FROM bug_events WHERE bug_id=$1", [id])).rows).toEqual([{ type: "CREATED" }]);
+    expect((await app.db.query("SELECT 1 FROM notifications WHERE bug_id=$1 AND type='BUG_ASSIGNED'", [id])).rowCount).toBe(0);
+  });
+
+  it("reports malformed text and rejects ambiguous bug identifiers before PostgreSQL", async () => {
+    const broken = await post("/bugs", tester, draft({ stepsToReproduce: "text\0text" }));
+    expect(broken.status).toBe(400);
+    expect(await broken.json()).toMatchObject({ fields: { stepsToReproduce: expect.any(String) } });
+    expect((await get("/bugs/1e3", tester)).status).toBe(404);
+    expect((await get("/bugs/9007199254740993", tester)).status).toBe(404);
+  });
 });
