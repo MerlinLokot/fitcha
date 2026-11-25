@@ -81,6 +81,21 @@ export async function listMembers(db: Db, projectId: string) {
   return rows;
 }
 
+export async function listDeveloperLoads(db: Db, projectId: string) {
+  const { rows } = await db.query<{ id: string; fullName: string; activeAssignments: number }>(
+    `SELECT u.id, u.full_name AS "fullName", count(b.id)::int AS "activeAssignments"
+     FROM project_members m
+     JOIN project_member_roles r ON r.member_id = m.id AND r.role = 'DEVELOPER'
+     JOIN users u ON u.id = m.user_id
+     LEFT JOIN bugs b ON b.assignee_id = u.id AND b.project_id = m.project_id
+       AND b.status IN ('PLANNED', 'IN_PROGRESS', 'RETURNED')
+     WHERE m.project_id = $1
+     GROUP BY u.id ORDER BY u.full_name, u.id`,
+    [projectId],
+  );
+  return rows;
+}
+
 export async function findManagerIds(db: Db, projectId: string): Promise<string[]> {
   const { rows } = await db.query<{ userId: string }>(
     `SELECT m.user_id AS "userId"

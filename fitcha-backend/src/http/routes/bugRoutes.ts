@@ -1,8 +1,10 @@
 import { Router } from "express";
 import { BUG_STATUSES, PRIORITIES, type BugStatus, type Priority } from "../../domain/enums";
 import * as bugService from "../../services/bugService";
+import { executeBugAction } from "../../services/bugActionService";
+import { isStageCommand, stageCommands } from "../../services/bugCommands";
 import { currentUser } from "../auth";
-import { ApiError } from "../errors";
+import { ApiError, validationError } from "../errors";
 
 export const bugRoutes = Router();
 
@@ -59,4 +61,15 @@ bugRoutes.get("/:id", async (req, res) => {
 
 bugRoutes.get("/:id/history", async (req, res) => {
   res.json(await bugService.getHistory(currentUser(req).id, bugId(req.params.id)));
+});
+
+bugRoutes.get("/:id/planning-options", async (req, res) => {
+  res.json(await bugService.getPlanningOptions(currentUser(req).id, bugId(req.params.id)));
+});
+
+bugRoutes.post("/:id/actions", async (req, res) => {
+  const fields = req.body && typeof req.body === "object" ? req.body as Record<string, unknown> : {};
+  const action = fields.action;
+  if (!isStageCommand(action)) throw validationError({ action: "Действие недоступно" });
+  res.json(await executeBugAction(currentUser(req).id, bugId(req.params.id), action, fields, stageCommands[action]));
 });

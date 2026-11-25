@@ -1,5 +1,5 @@
 import { inTransaction, pool } from "../db/pool";
-import { canCreateBug, canView, type Membership } from "../domain/accessPolicy";
+import { canCreateBug, canManage, canView, type Membership } from "../domain/accessPolicy";
 import { validateBugDraft } from "../domain/bugDraft";
 import { allowedActions, bugKey, isOverdue } from "../domain/bugWorkflow";
 import type { Role } from "../domain/enums";
@@ -9,6 +9,7 @@ import * as projects from "../repositories/projectRepository";
 import { notifyRecipients } from "../repositories/notificationRepository";
 import { findUserById } from "../repositories/userRepository";
 import { today } from "./clock";
+import { isStageCommand } from "./bugCommands";
 
 export function membership(userId: string, roles: Role[]): Membership {
   return { userId, roles: new Set(roles) };
@@ -45,7 +46,7 @@ export function toDetails(b: bugs.BugRow, me: Membership) {
     allowedActions: allowedActions(
       { status: b.status, assigneeId: b.assigneeId, projectStatus: b.projectStatus },
       me,
-    ),
+    ).filter(isStageCommand),
   };
 }
 
@@ -93,6 +94,14 @@ export async function getHistory(userId: string, id: number) {
   const me = membership(userId, await projects.findRoles(pool, bug.projectId, userId));
   if (!canView(me)) throw forbidden("Нет доступа к этому багу");
   return bugs.listEvents(pool, id);
+}
+
+export async function getPlanningOptions(userId: string, id: number) {
+  const bug = await bugs.findBugById(pool, id);
+  if (!bug) throw notFound("Баг не найден");
+  const me = membership(userId, await projects.findRoles(pool, bug.projectId, userId));
+  if (!canManage(me, bug.projectStatus)) throw forbidden("Недостаточно прав для планирования");
+  return { developers: await projects.listDeveloperLoads(pool, bug.projectId), today: today() };
 }
 
 export async function listBugs(filters: Omit<bugs.BugFilters, "today">) {

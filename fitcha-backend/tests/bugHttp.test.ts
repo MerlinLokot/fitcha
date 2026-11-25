@@ -45,6 +45,12 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
     const { id } = await response.json();
     return id as number;
   }
+  const action = (id: number, actor: Actor, fields: Record<string, unknown>) =>
+    post(`/bugs/${id}/actions`, actor, fields);
+  const plan = (assignee = developer) => ({
+    action: "PLAN", version: 0, assigneeId: assignee.id,
+    deadline: "2100-01-01", priority: "HIGH", planningBasis: "Please investigate this regression",
+  });
 
   beforeAll(async () => {
     app = await startTestApp();
@@ -115,5 +121,26 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
     }))).rejects.toMatchObject({ code: "23503" });
     expect(await (await get(`/bugs/${id}`, manager)).json()).toMatchObject({ status: "NEW", version: 0 });
     expect((await app.db.query("SELECT type FROM bug_events WHERE bug_id=$1", [id])).rows).toEqual([{ type: "CREATED" }]);
+  });
+
+  it("plans the bug, exposes only same-project developers and counts active assignments", async () => {
+    const id = await openBug();
+    const path = `/bugs/${id}/planning-options`;
+    const { developers } = await (await get(path, manager)).json();
+    expect(developers.map((candidate: Actor) => candidate.id)).toEqual([developer.id, substitute.id]);
+    expect((await get(path, developer)).status).toBe(403);
+    for (const wrong of [outsider, tester]) {
+      const response = await action(id, manager, plan(wrong));
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ fields: { assigneeId: expect.any(String) } });
+    }
+    const planned = await action(id, manager, plan());
+    expect(planned.status).toBe(200);
+    expect(await planned.json()).toMatchObject({ version: 1, status: "PLANNED", priority: "HIGH", assignee: { id: developer.id } });
+    const after = await (await get(path, manager)).json();
+    expect(after.developers[0].activeAssignments).toBe(developers[0].activeAssignments + 1);
+    expect((await app.db.query("SELECT type,recipient_id FROM notifications WHERE bug_id=$1 AND type='BUG_ASSIGNED'", [id])).rows)
+      .toEqual([{ type: "BUG_ASSIGNED", recipient_id: developer.id }]);
+    expect((await action(id, manager, plan())).status).toBe(409);
   });
 });
