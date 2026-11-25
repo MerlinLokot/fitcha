@@ -1,6 +1,6 @@
 import type { PoolClient } from "pg";
 import { inTransaction } from "../db/pool";
-import { canStartBugAction, type StageBugAction } from "../domain/accessPolicy";
+import { canStartBugAction, canTakeBug, type StageBugAction } from "../domain/accessPolicy";
 import { checkAction } from "../domain/bugWorkflow";
 import type { EventType, NotificationType } from "../domain/enums";
 import { ApiError, forbidden, notFound, validationError } from "../http/errors";
@@ -44,7 +44,7 @@ export async function executeBugAction(
     const bug = await bugs.findBugById(tx, id, true);
     if (!bug || bug.projectId !== project.id) throw notFound("Баг не найден");
     if (bug.version !== version) throw versionConflict();
-    if (action === "TAKE" && bug.assigneeId !== userId) throw forbidden("Вы не ответственный за этот баг");
+    if (action === "TAKE" && !canTakeBug(actor, bug.assigneeId)) throw forbidden("Вы не ответственный за этот баг");
     const permission = checkAction(bug, actor, action);
     if (!permission.ok) throw new ApiError(permission.error, permission.message);
 

@@ -98,6 +98,13 @@ describe("запрещённые комбинации статуса и роли
     }
   });
 
+  it("T5: назначение сохраняется, но без роли разработчика нельзя взять баг в работу", () => {
+    const assignedTester = actor(DEV, "TESTER");
+    expect(checkAction(bug("PLANNED"), assignedTester, "TAKE")).toMatchObject({ ok: false, error: "FORBIDDEN" });
+    expect(allowedActions(bug("PLANNED"), assignedTester)).not.toContain("TAKE");
+    expect(allowedActions(bug("PLANNED"), developer)).toContain("TAKE");
+  });
+
   it("T7, T8: тестировщик, который сам ответственный, не может принять свою работу (BR-12)", () => {
     const testerAndAssignee = actor(DEV, "DEVELOPER", "TESTER");
     expect(checkAction(bug("IN_REVIEW"), testerAndAssignee, "CLOSE")).toMatchObject({ ok: false, error: "FORBIDDEN" });

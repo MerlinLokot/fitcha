@@ -1,5 +1,5 @@
 import type { BugAction, BugStatus, ProjectStatus } from "./enums";
-import { isMember, type Membership } from "./accessPolicy";
+import { canTakeBug, isMember, type Membership } from "./accessPolicy";
 
 export type BugState = {
   status: BugStatus;
@@ -30,7 +30,11 @@ export const TRANSITIONS: readonly Transition[] = [
     whoText: "менеджер",
   },
   { id: "T4", action: "REJECT", from: ["NEW", "PLANNED"], who: isManager, whoText: "менеджер" },
-  { id: "T5", action: "TAKE", from: ["PLANNED"], who: isAssignee, whoText: "ответственный" },
+  {
+    id: "T5", action: "TAKE", from: ["PLANNED"],
+    who: (bug, actor) => canTakeBug(actor, bug.assigneeId),
+    whoText: "назначенный разработчик",
+  },
   {
     id: "T6",
     action: "SUBMIT",

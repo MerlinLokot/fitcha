@@ -28,3 +28,7 @@ export function canStartBugAction(m: Membership, projectStatus: ProjectStatus, a
     ? projectStatus === "ACTIVE" && m.roles.has("DEVELOPER")
     : canManage(m, projectStatus);
 }
+
+export function canTakeBug(m: Membership, assigneeId: string | null): boolean {
+  return m.roles.has("DEVELOPER") && m.userId === assigneeId;
+}

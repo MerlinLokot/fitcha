@@ -202,4 +202,42 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
     );
     expect(rows).toEqual([{ bug_id: id, recipient_id: developer.id }]);
   });
+
+  it("orders the TAKE checks by general access, version, then assignment", async () => {
+    const id = await openBug();
+    expect((await action(id, manager, plan())).status).toBe(200);
+    expect((await action(id, manager, { ...plan(substitute), action: "REPLAN", version: 1 })).status).toBe(200);
+    const take = { action: "TAKE", version: 2 };
+    expect((await action(id, outsider, { ...take, version: 1 })).status).toBe(403);
+    expect((await action(id, developer, { ...take, version: 1 })).status).toBe(409);
+    expect((await action(id, developer, take)).status).toBe(403);
+    expect((await action(id, manager, take)).status).toBe(403);
+    const result = await action(id, substitute, take);
+    expect(result.status).toBe(200);
+    expect(await result.json()).toMatchObject({ status: "IN_PROGRESS", version: 3, allowedActions: [] });
+    const events = await (await get(`/bugs/${id}/history`, substitute)).json();
+    expect(events.at(-1)).toMatchObject({ type: "TAKEN", fromStatus: "PLANNED", toStatus: "IN_PROGRESS" });
+  });
+
+  it("returns 403 for archived projects and for an assignee whose role was revoked", async () => {
+    const id = await openBug();
+    expect((await action(id, manager, plan())).status).toBe(200);
+    const { rows: [member] } = await app.db.query("SELECT id FROM project_members WHERE project_id=$1 AND user_id=$2", [project, developer.id]);
+    await app.db.query("DELETE FROM project_member_roles WHERE member_id=$1 AND role='DEVELOPER'", [member.id]);
+    try {
+      expect((await action(id, developer, { action: "TAKE", version: 0 })).status).toBe(403);
+    } finally {
+      await app.db.query("INSERT INTO project_member_roles VALUES ($1,'DEVELOPER')", [member.id]);
+    }
+    await app.db.query("UPDATE projects SET status='ARCHIVED' WHERE id=$1", [project]);
+    try {
+      const card = await get(`/bugs/${id}`, developer);
+      expect(card.status).toBe(200);
+      expect(await card.json()).toMatchObject({ allowedActions: [] });
+      expect((await action(id, developer, { action: "TAKE", version: 1 })).status).toBe(403);
+      expect((await post("/bugs", tester, draft())).status).toBe(403);
+    } finally {
+      await app.db.query("UPDATE projects SET status='ACTIVE' WHERE id=$1", [project]);
+    }
+  });
 });
