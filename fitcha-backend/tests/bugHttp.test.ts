@@ -143,4 +143,30 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
       .toEqual([{ type: "BUG_ASSIGNED", recipient_id: developer.id }]);
     expect((await action(id, manager, plan())).status).toBe(409);
   });
+
+  it("requires a changed plan and records its previous and next values", async () => {
+    const id = await openBug();
+    expect((await action(id, manager, plan())).status).toBe(200);
+    await app.db.query("UPDATE bugs SET status='IN_PROGRESS' WHERE id=$1", [id]);
+    const input = { ...plan(), action: "REPLAN", version: 1, planningBasis: "Updated plan for QA" };
+    const unchanged = await action(id, manager, input);
+    expect(unchanged.status).toBe(400);
+    expect(await unchanged.json()).toMatchObject({ fields: { plan: expect.any(String) } });
+    const sameAssignee = await action(id, manager, { ...input, deadline: "2100-01-02" });
+    expect(sameAssignee.status).toBe(200);
+    expect(await sameAssignee.json()).toMatchObject({ version: 2, status: "IN_PROGRESS", deadline: "2100-01-02" });
+    const reassigned = await action(id, manager, { ...input, version: 2, assigneeId: substitute.id, deadline: "2100-01-02" });
+    expect(reassigned.status).toBe(200);
+    expect(await reassigned.json()).toMatchObject({ version: 3, status: "PLANNED", assignee: { id: substitute.id } });
+    const history = await (await get(`/bugs/${id}/history`, manager)).json();
+    expect(history.slice(-2)).toMatchObject([
+      { type: "REPLANNED", fromStatus: "IN_PROGRESS", toStatus: "IN_PROGRESS", details: expect.stringContaining("2100-01-01 → 2100-01-02") },
+      { type: "REPLANNED", fromStatus: "IN_PROGRESS", toStatus: "PLANNED", details: expect.stringContaining("developer → substitute") },
+    ]);
+    const { rows } = await app.db.query("SELECT type,recipient_id FROM notifications WHERE bug_id=$1 AND type<>'BUG_CREATED' ORDER BY id", [id]);
+    expect(rows).toEqual([
+      { type: "BUG_ASSIGNED", recipient_id: developer.id }, { type: "PLAN_CHANGED", recipient_id: developer.id },
+      { type: "BUG_ASSIGNED", recipient_id: substitute.id }, { type: "BUG_UNASSIGNED", recipient_id: developer.id },
+    ]);
+  });
 });
