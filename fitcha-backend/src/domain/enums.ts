@@ -43,7 +43,8 @@ export type EventType =
   | "COMMENTED"
   | "ATTACHMENT_ADDED";
 
-export type RejectionReason = "DUPLICATE" | "CANNOT_REPRODUCE" | "NOT_A_BUG" | "WONT_FIX";
+export const REJECTION_REASONS = ["DUPLICATE", "CANNOT_REPRODUCE", "NOT_A_BUG", "WONT_FIX"] as const;
+export type RejectionReason = (typeof REJECTION_REASONS)[number];
 
 export type NotificationType =
   | "BUG_CREATED"

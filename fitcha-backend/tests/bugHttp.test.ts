@@ -169,4 +169,37 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
       { type: "BUG_ASSIGNED", recipient_id: substitute.id }, { type: "BUG_UNASSIGNED", recipient_id: developer.id },
     ]);
   });
+
+  it("rejects duplicates only if they point at a different existing bug in the same project", async () => {
+    const id = await openBug();
+    const duplicate = await openBug();
+    const unrelated = await openBug(outsider, { projectId: otherProject });
+    const fields = { action: "REJECT", version: 0, rejectionReason: "DUPLICATE", planningBasis: "This was already reported" };
+    for (const duplicateOfId of [undefined, id, unrelated, "BUG-999999"]) {
+      const invalid = await action(id, manager, { ...fields, duplicateOfId });
+      expect(invalid.status).toBe(400);
+      expect(await invalid.json()).toMatchObject({ fields: { duplicateOfId: expect.any(String) } });
+    }
+    const result = await action(id, manager, { ...fields, duplicateOfId: `BUG-${duplicate}` });
+    expect(result.status).toBe(200);
+    expect(await result.json()).toMatchObject({ status: "REJECTED", version: 1, duplicateOf: { id: duplicate } });
+    expect((await app.db.query("SELECT type,recipient_id FROM notifications WHERE bug_id=$1 AND type='BUG_REJECTED'", [id])).rows)
+      .toEqual([{ type: "BUG_REJECTED", recipient_id: tester.id }]);
+    expect((await action(id, manager, fields)).status).toBe(409);
+  });
+
+  it("deduplicates rejection recipients and excludes the acting user", async () => {
+    await app.db.query(`INSERT INTO project_member_roles
+      SELECT id, 'TESTER'::role FROM project_members WHERE project_id=$1 AND user_id=$2`, [project, developer.id]);
+    const id = await openBug(developer);
+    const fields = { action: "REJECT", rejectionReason: "WONT_FIX", planningBasis: "Keeping this behavior is intentional" };
+    expect((await action(id, manager, plan())).status).toBe(200);
+    expect((await action(id, manager, { ...fields, version: 1 })).status).toBe(200);
+    const self = await openBug();
+    expect((await action(self, tester, { ...fields, version: 0 })).status).toBe(200);
+    const { rows } = await app.db.query(
+      "SELECT bug_id,recipient_id FROM notifications WHERE bug_id IN ($1,$2) AND type='BUG_REJECTED'", [id, self],
+    );
+    expect(rows).toEqual([{ bug_id: id, recipient_id: developer.id }]);
+  });
 });

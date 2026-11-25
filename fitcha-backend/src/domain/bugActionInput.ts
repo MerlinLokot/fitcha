@@ -1,5 +1,5 @@
 import type { FieldErrors } from "./bugDraft";
-import { PRIORITIES, type Priority } from "./enums";
+import { PRIORITIES, REJECTION_REASONS, type Priority, type RejectionReason } from "./enums";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -30,4 +30,24 @@ export function planFields(input: Record<string, unknown>, today: string, curren
   return Object.keys(fields).length
     ? { ok: false as const, fields }
     : { ok: true as const, plan: { assigneeId, deadline, priority, planningBasis } };
+}
+
+function asBugId(value: unknown): number | null {
+  const match = typeof value === "string" ? /^(?:BUG-)?([0-9]+)$/i.exec(value.trim()) : null;
+  const id = typeof value === "number" ? value : Number(match?.[1]);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+export function rejectionFields(input: Record<string, unknown>) {
+  const fields: FieldErrors = {};
+  const rejectionReason = input.rejectionReason as RejectionReason;
+  if (!REJECTION_REASONS.includes(rejectionReason)) fields.rejectionReason = "Выберите причину отклонения";
+  const planningBasis = readBasis(input.planningBasis, fields);
+  const duplicateOfId = rejectionReason === "DUPLICATE" ? asBugId(input.duplicateOfId) : null;
+  if (rejectionReason === "DUPLICATE" && duplicateOfId === null) {
+    fields.duplicateOfId = "Укажите номер исходного бага";
+  }
+  return Object.keys(fields).length
+    ? { ok: false as const, fields }
+    : { ok: true as const, rejection: { rejectionReason, planningBasis, duplicateOfId } };
 }
