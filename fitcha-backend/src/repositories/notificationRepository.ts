@@ -12,6 +12,17 @@ export async function insertNotification(
   );
 }
 
+export async function notifyRecipients(
+  db: Db,
+  actorId: string,
+  recipientIds: readonly (string | null)[],
+  notification: { type: NotificationType; text: string; bugId: number; projectId: string },
+) {
+  for (const recipientId of new Set(recipientIds)) {
+    if (recipientId && recipientId !== actorId) await insertNotification(db, { ...notification, recipientId });
+  }
+}
+
 export async function countUnread(db: Db, userId: string): Promise<number> {
   const { rows } = await db.query<{ n: number }>(
     `SELECT count(*)::int AS n FROM notifications WHERE recipient_id = $1 AND NOT read`,

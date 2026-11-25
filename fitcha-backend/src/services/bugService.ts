@@ -6,15 +6,15 @@ import type { Role } from "../domain/enums";
 import { forbidden, notFound, validationError } from "../http/errors";
 import * as bugs from "../repositories/bugRepository";
 import * as projects from "../repositories/projectRepository";
-import { insertNotification } from "../repositories/notificationRepository";
+import { notifyRecipients } from "../repositories/notificationRepository";
 import { findUserById } from "../repositories/userRepository";
 import { today } from "./clock";
 
-function membership(userId: string, roles: Role[]): Membership {
+export function membership(userId: string, roles: Role[]): Membership {
   return { userId, roles: new Set(roles) };
 }
 
-function toDetails(b: bugs.BugRow, me: Membership) {
+export function toDetails(b: bugs.BugRow, me: Membership) {
   return {
     id: b.id,
     key: bugKey(b.id),
@@ -54,36 +54,29 @@ export async function createBug(userId: string, body: unknown) {
   if (!result.ok) throw validationError(result.fields);
   const draft = result.draft;
 
-  const project = await projects.findProjectById(pool, draft.projectId);
-  const roles = project ? await projects.findRoles(pool, project.id, userId) : [];
-  const me = membership(userId, roles);
-  if (!project || !canCreateBug(me, project.status)) {
-    throw forbidden("Нет прав на создание бага в этом ПО");
-  }
-  if (draft.foundInReleaseId && !(await projects.releaseBelongsToProject(pool, draft.foundInReleaseId, project.id))) {
-    throw validationError({ foundInReleaseId: "Релиз не из этого ПО" });
-  }
-
-  const bugId = await inTransaction(async (tx) => {
+  return inTransaction(async (tx) => {
+    const project = await projects.findProjectById(tx, draft.projectId, true);
+    const roles = project ? await projects.findRoles(tx, project.id, userId, true) : [];
+    const me = membership(userId, roles);
+    if (!project || !canCreateBug(me, project.status)) {
+      throw forbidden("Нет прав на создание бага в этом ПО");
+    }
+    if (draft.foundInReleaseId && !(await projects.releaseBelongsToProject(tx, draft.foundInReleaseId, project.id))) {
+      throw validationError({ foundInReleaseId: "Релиз не из этого ПО" });
+    }
     const id = await bugs.insertBug(tx, draft, userId);
     await bugs.insertEvent(tx, { bugId: id, authorId: userId, type: "CREATED", toStatus: "NEW" });
 
     const author = await findUserById(tx, userId);
     const text = `${author!.fullName} создал(а) ${bugKey(id)} «${draft.title}» в ${project.name}`;
-    for (const managerId of await projects.findManagerIds(tx, project.id)) {
-      if (managerId === userId) continue;
-      await insertNotification(tx, {
-        recipientId: managerId,
-        type: "BUG_CREATED",
-        text,
-        bugId: id,
-        projectId: project.id,
-      });
-    }
-    return id;
+    await notifyRecipients(tx, userId, await projects.findManagerIds(tx, project.id), {
+      type: "BUG_CREATED",
+      text,
+      bugId: id,
+      projectId: project.id,
+    });
+    return toDetails((await bugs.findBugById(tx, id))!, me);
   });
-
-  return toDetails((await bugs.findBugById(pool, bugId))!, me);
 }
 
 export async function getBug(userId: string, id: number) {

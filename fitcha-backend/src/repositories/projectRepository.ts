@@ -10,22 +10,22 @@ export type ProjectRow = {
   createdAt: string;
 };
 
-export async function findRoles(db: Db, projectId: string, userId: string): Promise<Role[]> {
+export async function findRoles(db: Db, projectId: string, userId: string, lock = false): Promise<Role[]> {
   const { rows } = await db.query<{ role: Role }>(
     `SELECT r.role
      FROM project_members m
      JOIN project_member_roles r ON r.member_id = m.id
      WHERE m.project_id = $1 AND m.user_id = $2
-     ORDER BY r.role`,
+     ORDER BY r.role ${lock ? "FOR SHARE OF m, r" : ""}`,
     [projectId, userId],
   );
   return rows.map((r) => r.role);
 }
 
-export async function findProjectById(db: Db, id: string): Promise<ProjectRow | null> {
+export async function findProjectById(db: Db, id: string, lock = false): Promise<ProjectRow | null> {
   const { rows } = await db.query<ProjectRow>(
     `SELECT id, name, description, repository_url AS "repositoryUrl", status, created_at AS "createdAt"
-     FROM projects WHERE id = $1`,
+     FROM projects WHERE id = $1 ${lock ? "FOR SHARE" : ""}`,
     [id],
   );
   return rows[0] ?? null;
@@ -93,7 +93,7 @@ export async function findManagerIds(db: Db, projectId: string): Promise<string[
 }
 
 export async function releaseBelongsToProject(db: Db, releaseId: string, projectId: string) {
-  const { rowCount } = await db.query(`SELECT 1 FROM releases WHERE id = $1 AND project_id = $2`, [
+  const { rowCount } = await db.query(`SELECT 1 FROM releases WHERE id = $1 AND project_id = $2 FOR SHARE`, [
     releaseId,
     projectId,
   ]);

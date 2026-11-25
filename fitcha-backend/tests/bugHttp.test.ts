@@ -1,0 +1,79 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { startTestApp, testCookie } from "./httpFixture";
+import { testDatabaseUrl } from "./postgresFixture";
+
+type Actor = { id: string; cookie: string };
+
+describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () => {
+  let app: Awaited<ReturnType<typeof startTestApp>>;
+  let tester: Actor, manager: Actor, developer: Actor, substitute: Actor, outsider: Actor;
+  let project: string, otherProject: string;
+
+  async function createActor(name: string): Promise<Actor> {
+    const email = `${name}@example.test`;
+    const password = "a-test-password";
+    const response = await app.request("/auth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: app.origin },
+      body: JSON.stringify({ fullName: name, email, password, confirmPassword: password }),
+    });
+    expect(response.status).toBe(201);
+    const { rows: [user] } = await app.db.query<{ id: string }>("SELECT id FROM users WHERE email=$1", [email]);
+    return { id: user.id, cookie: testCookie(response) };
+  }
+
+  async function grant(actor: Actor, projectId: string, ...roles: string[]) {
+    const { rows: [member] } = await app.db.query(
+      "INSERT INTO project_members (project_id,user_id) VALUES ($1,$2) RETURNING id", [projectId, actor.id],
+    );
+    await app.db.query("INSERT INTO project_member_roles SELECT $1, unnest($2::role[])", [member.id, roles]);
+  }
+
+  const get = (path: string, actor: Actor) => app.request(path, { headers: { Cookie: actor.cookie } });
+  const post = (path: string, actor: Actor, body: Record<string, unknown>) => app.request(path, {
+    method: "POST",
+    headers: { Cookie: actor.cookie, Origin: app.origin, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const draft = (overrides = {}) => ({
+    projectId: project, title: "A report for the workflow", stepsToReproduce: "steps",
+    expectedResult: "expected", actualResult: "actual", ...overrides,
+  });
+
+  beforeAll(async () => {
+    app = await startTestApp();
+    [tester, manager, developer, substitute, outsider] =
+      await Promise.all(["tester", "manager", "developer", "substitute", "outsider"].map(createActor));
+    const { rows } = await app.db.query("INSERT INTO projects (name) VALUES ('Project one'),('Project two') RETURNING id");
+    [project, otherProject] = rows.map(({ id }) => id);
+    await grant(tester, project, "TESTER", "MANAGER");
+    await grant(manager, project, "MANAGER");
+    await grant(developer, project, "DEVELOPER");
+    await grant(substitute, project, "DEVELOPER");
+    await grant(outsider, otherProject, "TESTER", "DEVELOPER", "MANAGER");
+  }, 15000);
+
+  afterAll(async () => { await app?.close(); });
+
+  it("returns the text bug and records creation once without self-notification", async () => {
+    const response = await post("/bugs", tester, draft());
+    expect(response.status).toBe(201);
+    const { id } = await response.json();
+    const bug = await get(`/bugs/${id}`, manager);
+    expect(bug.status).toBe(200);
+    expect(await bug.json()).toMatchObject({ status: "NEW", key: `BUG-${id}`, version: 0 });
+    const history = await get(`/bugs/${id}/history`, tester);
+    expect(await history.json()).toMatchObject([{ type: "CREATED", toStatus: "NEW", authorId: tester.id }]);
+    expect((await get(`/bugs/${id}`, outsider)).status).toBe(403);
+    expect((await get(`/bugs/${id}/history`, outsider)).status).toBe(403);
+    const { rows } = await app.db.query("SELECT recipient_id,type FROM notifications WHERE bug_id=$1", [id]);
+    expect(rows).toEqual([{ recipient_id: manager.id, type: "BUG_CREATED" }]);
+  });
+
+  it("enforces the creation role, the draft and the release ownership", async () => {
+    expect((await post("/bugs", developer, draft())).status).toBe(403);
+    expect((await post("/bugs", tester, draft({ title: "" }))).status).toBe(400);
+    const { rows: [release] } = await app.db.query("INSERT INTO releases (project_id,version) VALUES ($1,'1.0') RETURNING id", [otherProject]);
+    expect((await post("/bugs", tester, draft({ foundInReleaseId: release.id }))).status).toBe(400);
+  });
+});
