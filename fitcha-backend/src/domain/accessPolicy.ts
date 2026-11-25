@@ -1,4 +1,4 @@
-import type { ProjectStatus, Role } from "./enums";
+import type { BugAction, ProjectStatus, Role } from "./enums";
 
 export type Membership = {
   userId: string;
@@ -19,4 +19,12 @@ export function canCreateBug(m: Membership, projectStatus: ProjectStatus): boole
 
 export function canManage(m: Membership, projectStatus: ProjectStatus): boolean {
   return m.roles.has("MANAGER") && projectStatus === "ACTIVE";
+}
+
+export type StageBugAction = Extract<BugAction, "PLAN" | "REPLAN" | "REJECT" | "TAKE">;
+
+export function canStartBugAction(m: Membership, projectStatus: ProjectStatus, action: StageBugAction): boolean {
+  return action === "TAKE"
+    ? projectStatus === "ACTIVE" && m.roles.has("DEVELOPER")
+    : canManage(m, projectStatus);
 }

@@ -39,6 +39,12 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
     projectId: project, title: "A report for the workflow", stepsToReproduce: "steps",
     expectedResult: "expected", actualResult: "actual", ...overrides,
   });
+  async function openBug(actor = tester, overrides = {}) {
+    const response = await post("/bugs", actor, draft(overrides));
+    expect(response.status).toBe(201);
+    const { id } = await response.json();
+    return id as number;
+  }
 
   beforeAll(async () => {
     app = await startTestApp();
@@ -75,5 +81,39 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
     expect((await post("/bugs", tester, draft({ title: "" }))).status).toBe(400);
     const { rows: [release] } = await app.db.query("INSERT INTO releases (project_id,version) VALUES ($1,'1.0') RETURNING id", [otherProject]);
     expect((await post("/bugs", tester, draft({ foundInReleaseId: release.id }))).status).toBe(400);
+  });
+
+  it("uses the same expected version for the update, event and notification", async () => {
+    const { executeBugAction } = await import("../src/services/bugActionService");
+    const id = await openBug();
+    const prepare = () => ({
+      change: { status: "PLANNED" as const, assigneeId: developer.id, deadline: "2100-01-01" },
+      event: "PLANNED" as const,
+      details: "Test plan",
+      notifications: [{ type: "BUG_ASSIGNED" as const, text: "Assignment", recipients: [developer.id] }],
+    });
+    const results = await Promise.allSettled([
+      executeBugAction(manager.id, id, "PLAN", { version: 0 }, prepare),
+      executeBugAction(tester.id, id, "PLAN", { version: 0 }, prepare),
+    ]);
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(results.find((result) => result.status === "rejected")).toMatchObject({ reason: { status: 409 } });
+    expect(await (await get(`/bugs/${id}`, manager)).json()).toMatchObject({ status: "PLANNED", version: 1 });
+    expect((await app.db.query("SELECT 1 FROM bug_events WHERE bug_id=$1 AND type='PLANNED'", [id])).rowCount).toBe(1);
+    expect((await app.db.query("SELECT 1 FROM notifications WHERE bug_id=$1 AND type='BUG_ASSIGNED'", [id])).rowCount).toBe(1);
+    await expect(executeBugAction(outsider.id, id, "PLAN", { version: 0 }, prepare)).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("rolls back the version and event when notification persistence fails", async () => {
+    const { executeBugAction } = await import("../src/services/bugActionService");
+    const id = await openBug();
+    await expect(executeBugAction(manager.id, id, "REJECT", { version: 0 }, () => ({
+      change: { status: "REJECTED", rejectionReason: "WONT_FIX" },
+      event: "REJECTED",
+      details: "Rollback test",
+      notifications: [{ type: "BUG_REJECTED", text: "Notification", recipients: ["10000000-0000-4000-8000-000000000999"] }],
+    }))).rejects.toMatchObject({ code: "23503" });
+    expect(await (await get(`/bugs/${id}`, manager)).json()).toMatchObject({ status: "NEW", version: 0 });
+    expect((await app.db.query("SELECT type FROM bug_events WHERE bug_id=$1", [id])).rows).toEqual([{ type: "CREATED" }]);
   });
 });

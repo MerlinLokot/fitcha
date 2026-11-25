@@ -61,9 +61,30 @@ const SELECT_BUG = `
   LEFT JOIN releases fr ON fr.id = b.found_in_release_id
   LEFT JOIN releases xr ON xr.id = b.fixed_in_release_id`;
 
-export async function findBugById(db: Db, id: number): Promise<BugRow | null> {
-  const { rows } = await db.query<BugRow>(`${SELECT_BUG} WHERE b.id = $1`, [id]);
+export async function findBugById(db: Db, id: number, lock = false): Promise<BugRow | null> {
+  const { rows } = await db.query<BugRow>(`${SELECT_BUG} WHERE b.id = $1 ${lock ? "FOR NO KEY UPDATE OF b" : ""}`, [id]);
   return rows[0] ?? null;
+}
+
+export async function findBugProjectId(db: Db, id: number): Promise<string | null> {
+  const { rows } = await db.query<{ project_id: string }>("SELECT project_id FROM bugs WHERE id = $1", [id]);
+  return rows[0]?.project_id ?? null;
+}
+
+export type BugChange = Pick<BugRow, "status"> & Partial<Pick<
+  BugRow, "assigneeId" | "deadline" | "priority" | "planningBasis" | "rejectionReason" | "duplicateOfId"
+>>;
+
+export async function updateBugAtVersion(db: Db, bug: BugRow, change: BugChange) {
+  const next = { ...bug, ...change };
+  const { rowCount } = await db.query(
+    `UPDATE bugs
+     SET status = $3, assignee_id = $4, deadline = $5, priority = $6, planning_basis = $7,
+         rejection_reason = $8, duplicate_of_id = $9, version = version + 1, updated_at = now()
+     WHERE id = $1 AND version = $2`,
+    [bug.id, bug.version, next.status, next.assigneeId, next.deadline, next.priority, next.planningBasis, next.rejectionReason, next.duplicateOfId],
+  );
+  return rowCount === 1;
 }
 
 export async function insertBug(db: Db, draft: BugDraft, authorId: string): Promise<number> {
