@@ -50,7 +50,7 @@ export function NewBugPage() {
     try {
       const bug = await createBug(form);
       await refresh();
-      navigate("/bugs", { state: { created: bug.key } });
+      navigate(`/bugs/${bug.id}`, { state: { created: bug.key } });
     } catch (err) {
       if (err instanceof ApiError && err.code === "VALIDATION_ERROR") {
         setFieldErrors(err.fields);

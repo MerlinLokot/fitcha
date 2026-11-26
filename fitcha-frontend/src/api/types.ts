@@ -46,6 +46,17 @@ export type Me = {
   unreadNotifications: number;
 };
 
+export type Registration = { fullName: string; email: string; password: string; confirmPassword: string };
+
+export type BugCommand = { version: number } & (
+  | { action: "PLAN" | "REPLAN"; assigneeId: string; deadline: string; priority: string; planningBasis: string }
+  | { action: "REJECT"; rejectionReason: RejectionReason; duplicateOfId?: string; planningBasis: string }
+  | { action: "TAKE" }
+);
+
+export type PlanningOptions = { today: string; developers: (UserRef & { activeAssignments: number })[] };
+export type NotificationEntry = { id: number; text: string; read: boolean; bugId: number | null; projectId: string | null; createdAt: string };
+
 export type Release = { id: string; version: string; plannedDate: string | null; status: "PLANNED" | "RELEASED" };
 
 export type ProjectDetails = {

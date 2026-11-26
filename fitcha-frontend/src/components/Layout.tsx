@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { initials } from "../labels";
+import { NotificationMenu } from "./NotificationMenu";
 
 export function Layout() {
   const { me, logout } = useAuth();
@@ -40,9 +41,7 @@ export function Layout() {
               + Новый баг
             </Link>
           )}
-          <span className="topbar-notif">
-            Уведомления {me.unreadNotifications > 0 && <b className="count">{me.unreadNotifications}</b>}
-          </span>
+          <NotificationMenu key={me.user.id} initialUnread={me.unreadNotifications} />
           <span className="avatar">{initials(me.user.fullName)}</span>
           <span className="user-name">{me.user.fullName}</span>
           <button

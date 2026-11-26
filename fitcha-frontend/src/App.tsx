@@ -4,11 +4,14 @@ import { Layout } from "./components/Layout";
 import { BugListPage } from "./pages/BugListPage";
 import { LoginPage } from "./pages/LoginPage";
 import { NewBugPage } from "./pages/NewBugPage";
+import { BugPage } from "./pages/BugPage";
+import { RegisterPage } from "./pages/RegisterPage";
 
 export function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
       <Route
         element={
           <RequireAuth>
@@ -19,7 +22,7 @@ export function App() {
         <Route path="/" element={<Navigate to="/bugs" replace />} />
         <Route path="/bugs" element={<BugListPage />} />
         <Route path="/bugs/new" element={<NewBugPage />} />
-        <Route path="/bugs/:id" element={<Navigate to="/bugs" replace />} />
+        <Route path="/bugs/:id" element={<BugPage />} />
         <Route
           path="*"
           element={

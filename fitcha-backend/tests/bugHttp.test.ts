@@ -280,4 +280,31 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
     expect((await get("/bugs/1e3", tester)).status).toBe(404);
     expect((await get("/bugs/9007199254740993", tester)).status).toBe(404);
   });
+
+  it("lists the last 20 notifications and marks only the recipient's own items", async () => {
+    const id = await openBug();
+    const { rows } = await app.db.query(`
+      INSERT INTO notifications (recipient_id,type,text,bug_id,project_id,created_at)
+      SELECT $1,'BUG_CREATED','Notification ' || n,$2,$3,now() + n * interval '1 second'
+      FROM generate_series(1,21) AS n RETURNING id
+    `, [manager.id, id, project]);
+    const latest = Number(rows.at(-1)!.id);
+    const inbox = await get("/notifications", manager);
+    expect(inbox.status).toBe(200);
+    const data = await inbox.json();
+    expect(data.items).toHaveLength(20);
+    expect(data.items[0]).toMatchObject({ id: latest, bugId: id, read: false });
+    expect(data.unread).toBeGreaterThanOrEqual(21);
+    expect((await post(`/notifications/${latest}/read`, outsider, {})).status).toBe(404);
+    expect((await post("/notifications/read-all", outsider, {})).status).toBe(204);
+    expect((await (await get("/notifications", manager)).json()).unread).toBe(data.unread);
+    expect((await get("/notifications", outsider)).status).toBe(200);
+    expect((await post(`/notifications/${latest}/read`, manager, {})).status).toBe(204);
+    const afterOne = await (await get("/notifications", manager)).json();
+    expect(afterOne.unread).toBe(data.unread - 1);
+    expect(afterOne.items[0].read).toBe(true);
+    expect((await post("/notifications/read-all", manager, {})).status).toBe(204);
+    expect((await (await get("/notifications", manager)).json()).unread).toBe(0);
+    expect((await app.request("/notifications")).status).toBe(401);
+  });
 });

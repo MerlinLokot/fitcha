@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useLocation, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { listBugs } from "../api/endpoints";
 import type { BugListItem, BugStatus, Page, Priority } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
@@ -196,7 +196,7 @@ export function BugListPage() {
               {data?.items.map((b) => (
                 <tr key={b.id}>
                   <td>
-                    <span className="bug-key">{b.key}</span>
+                    <Link className="bug-key" to={`/bugs/${b.id}`}>{b.key}</Link>
                   </td>
                   <td className="bug-title">{b.title}</td>
                   <td className="muted">

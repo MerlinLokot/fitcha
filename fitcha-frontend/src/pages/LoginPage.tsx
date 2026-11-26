@@ -1,10 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 
 export function LoginPage() {
-  const { login } = useAuth();
-  const navigate = useNavigate();
+  const { login, me, loading } = useAuth();
   const location = useLocation();
   const requested = (location.state as { from?: string } | null)?.from;
   const from = requested?.startsWith("/") && !requested.startsWith("//") && !requested.includes("\\")
@@ -22,7 +21,6 @@ export function LoginPage() {
     setPending(true);
     try {
       await login(email, password);
-      navigate(from, { replace: true });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Не удалось войти");
     } finally {
@@ -30,6 +28,8 @@ export function LoginPage() {
     }
   }
 
+  if (loading) return <div className="page-loading">Загрузка…</div>;
+  if (me) return <Navigate to={from} replace />;
   return (
     <main className="login">
       <form className="card login-card" onSubmit={submit}>
@@ -45,6 +45,7 @@ export function LoginPage() {
           <input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
         </label>
         <button className="btn btn-primary" disabled={pending}>Войти</button>
+        <p className="auth-link">Нет аккаунта? <Link to="/register">Зарегистрироваться</Link></p>
       </form>
     </main>
   );

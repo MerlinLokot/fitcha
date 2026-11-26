@@ -1,40 +1,50 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { getBug, getBugHistory } from "../api/endpoints";
 import type { BugDetails, BugEvent } from "../api/types";
 import { PriorityLabel, StatusBadge } from "../components/Badges";
 import { Stepper } from "../components/Stepper";
+import { BugActions } from "../components/BugActions";
 import {
-  ACTION_LABEL,
   EVENT_LABEL,
   formatDate,
   formatDateTime,
   REJECTION_LABEL,
   ROLE_LABEL,
-  STATUS_LABEL,
 } from "../labels";
 
 export function BugPage() {
   const { id } = useParams();
+  return <BugDetailsView key={id} id={id!} />;
+}
+
+function BugDetailsView({ id }: { id: string }) {
   const location = useLocation();
   const created = (location.state as { created?: string } | null)?.created;
 
   const [bug, setBug] = useState<BugDetails | null>(null);
   const [history, setHistory] = useState<BugEvent[]>([]);
   const [error, setError] = useState<ApiError | null>(null);
-  const [tab, setTab] = useState<"comments" | "history">("history");
+  const [reload, setReload] = useState(0);
+  const [updated, setUpdated] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const historyRequest = useRef(0);
 
   useEffect(() => {
+    let active = true;
     setBug(null);
     setError(null);
-    Promise.all([getBug(id!), getBugHistory(id!)])
+    setHistoryError("");
+    Promise.all([getBug(id), getBugHistory(id)])
       .then(([b, h]) => {
+        if (!active) return;
         setBug(b);
         setHistory(h);
       })
-      .catch((e: ApiError) => setError(e));
-  }, [id]);
+      .catch((e: ApiError) => { if (active) setError(e); });
+    return () => { active = false; historyRequest.current++; };
+  }, [id, reload]);
 
   if (error) {
     return (
@@ -47,11 +57,10 @@ export function BugPage() {
   }
   if (!bug) return <div className="page-loading">Загрузка…</div>;
 
-  const actions = bug.allowedActions.filter((a) => a !== "COMMENT" && a !== "ADD_ATTACHMENT");
-
   return (
     <div>
-      {created && <div className="banner banner-success">Баг {created} создан. Менеджеры ПО получили уведомление.</div>}
+      {created && !updated && <div className="banner banner-success">Баг {created} создан.</div>}
+      {updated && <div className="banner banner-success" role="status">Изменения сохранены</div>}
 
       <div className="breadcrumbs">
         <Link to="/bugs">Баги</Link> / {bug.key}
@@ -100,70 +109,44 @@ export function BugPage() {
                 <p>{bug.environment}</p>
               </>
             )}
-            <h4>Вложения</h4>
-            <p className="muted small">Вложений нет</p>
           </div>
 
           <div className="card">
             <div className="tabs-line">
-              <button className={tab === "comments" ? "active" : ""} onClick={() => setTab("comments")}>
-                Комментарии
-              </button>
-              <button className={tab === "history" ? "active" : ""} onClick={() => setTab("history")}>
-                История ({history.length})
-              </button>
+              <span className="current-history">История ({history.length})</span>
             </div>
             <div className="section">
-              {tab === "comments" ? (
-                <p className="muted">Комментариев пока нет</p>
-              ) : (
+              {historyError && <p className="field-error" role="alert">{historyError}</p>}
                 <ul className="history">
                   {history.map((e) => (
                     <li key={e.id}>
                       <span className="muted small">{formatDateTime(e.createdAt)}</span>
                       <div>
                         <b>{e.authorName}</b> {EVENT_LABEL[e.type]}
-                        {e.fromStatus && e.toStatus && (
-                          <span className="muted">
-                            {" "}
-                            · {STATUS_LABEL[e.fromStatus]} → {STATUS_LABEL[e.toStatus]}
-                          </span>
-                        )}
                         {e.details && <div className="history-details">{e.details}</div>}
+                        {e.toStatus && <StatusBadge status={e.toStatus} />}
                       </div>
                     </li>
                   ))}
                 </ul>
-              )}
             </div>
           </div>
         </div>
 
         <aside className="bug-side">
-          <div className="card section panel-actions">
-            <h3>Доступные вам действия</h3>
-            {actions.length === 0 ? (
-              <p className="muted small">
-                {bug.myRoles.length === 0
-                  ? "Вы не участник этого ПО"
-                  : "Для вашей роли в этом статусе действий нет — только просмотр и комментарии"}
-              </p>
-            ) : (
-              <>
-                <div className="action-buttons">
-                  {actions.map((a) => (
-                    <button
-                      key={a}
-                      className={a === "REJECT" || a === "RETURN" ? "btn btn-danger-outline" : "btn btn-primary"}
-                      disabled
-                    >
-                      {ACTION_LABEL[a]}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
+          {bug.closedAt && bug.status === "CLOSED" && <div className="banner banner-success">Баг закрыт {formatDateTime(bug.closedAt)}</div>}
+          <BugActions key={bug.version} bug={bug} onReload={() => setReload((value) => value + 1)}
+            onChange={(next) => {
+              setBug(next);
+              setUpdated(true);
+              setHistoryError("");
+              const current = ++historyRequest.current;
+              void getBugHistory(id).then((events) => {
+                if (current === historyRequest.current) setHistory(events);
+              }, () => {
+                if (current === historyRequest.current) setHistoryError("Не удалось обновить историю. Обновите страницу.");
+              });
+            }} />
 
           <div className="card section">
             <h3>Планирование</h3>
@@ -203,8 +186,6 @@ export function BugPage() {
             <dl>
               <dt>Релиз исправления</dt>
               <dd>{bug.fixedIn?.version ?? "—"}</dd>
-              <dt>Коммиты / MR</dt>
-              <dd>—</dd>
               <dt>Возвратов на доработку</dt>
               <dd>{bug.returnCount}</dd>
             </dl>

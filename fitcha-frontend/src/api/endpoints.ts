@@ -1,24 +1,34 @@
 import { api } from "./client";
 import type {
   BugDetails,
+  BugCommand,
   BugEvent,
   BugListItem,
   Me,
   NewBug,
+  NotificationEntry,
   Page,
   ProjectDetails,
+  PlanningOptions,
+  Registration,
 } from "./types";
 
 export const getMe = () => api<Me>("/me");
 export const signIn = (email: string, password: string) =>
   api<void>("/auth/login", { method: "POST", body: { email, password } });
 export const signOut = () => api<void>("/auth/logout", { method: "POST" });
+export const signUp = (body: Registration) => api<void>("/auth/register", { method: "POST", body });
 
 export const getProject = (id: string) => api<ProjectDetails>(`/projects/${id}`);
 
 export const listBugs = (params: URLSearchParams) => api<Page<BugListItem>>(`/bugs?${params}`);
 export const getBug = (id: string) => api<BugDetails>(`/bugs/${id}`);
 export const getBugHistory = (id: string) => api<BugEvent[]>(`/bugs/${id}/history`);
+export const getPlanningOptions = (id: number) => api<PlanningOptions>(`/bugs/${id}/planning-options`);
+export const runBugAction = (id: number, body: BugCommand) => api<BugDetails>(`/bugs/${id}/actions`, { method: "POST", body });
+export const getNotifications = () => api<{ items: NotificationEntry[]; unread: number }>("/notifications");
+export const readNotification = (id: number) => api<void>(`/notifications/${id}/read`, { method: "POST" });
+export const readAllNotifications = () => api<void>("/notifications/read-all", { method: "POST" });
 
 export function createBug(form: NewBug) {
   const body = Object.fromEntries(Object.entries(form).filter(([, v]) => v !== ""));

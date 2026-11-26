@@ -235,7 +235,64 @@ textarea:focus {
 }
 .topbar-notif {
   color: #3a3f47;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  padding: 6px 10px;
+  cursor: pointer;
 }
+.topbar-notif:hover, .topbar-notif.is-open { background: var(--primary-soft); }
+.notification-menu { position: relative; }
+.notification-panel {
+  position: fixed;
+  right: 24px;
+  top: 60px;
+  z-index: 10;
+  width: min(440px, calc(100vw - 32px));
+  max-height: min(75vh, 620px);
+  overflow: auto;
+  box-shadow: 0 8px 24px rgb(17 24 39 / 16%);
+}
+.notification-panel header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.notification-panel header .btn-link { color: var(--primary); }
+.notification-panel ul { list-style: none; padding: 0; margin: 0; }
+.notification-item {
+  width: 100%;
+  display: grid;
+  gap: 4px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: var(--card);
+  position: relative;
+  padding: 12px 16px 12px 28px;
+  font: inherit;
+  text-align: left;
+  color: var(--muted);
+  cursor: pointer;
+}
+.notification-item::before {
+  content: "";
+  position: absolute;
+  top: 18px;
+  left: 10px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border);
+}
+.notification-item.unread { color: var(--text); background: #f3f6fd; }
+.notification-item.unread::before { background: var(--primary); }
+.notification-item:hover { background: var(--primary-soft); }
+.notification-panel footer, .notification-item small { font-size: 12px; color: var(--muted); }
+.notification-panel footer { text-align: center; padding: 12px; border-top: 1px solid var(--border); }
+.notification-message { padding: 0 16px 12px; }
 .count {
   background: var(--danger);
   color: #fff;
@@ -309,6 +366,8 @@ textarea:focus {
   border: 1px solid #dde1e6;
   border-radius: 6px;
 }
+.login-field input[aria-invalid="true"] { border-color: var(--danger); }
+.auth-link { margin: 0; color: var(--muted); font-size: 13px; }
 .login-card .btn-primary {
   background: #2f5bea;
   border-color: #2f5bea;
@@ -630,8 +689,8 @@ textarea:focus {
 }
 .bug-layout {
   display: grid;
-  grid-template-columns: 1fr 340px;
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+  gap: 24px;
   margin-top: 16px;
   align-items: start;
 }
@@ -688,10 +747,48 @@ textarea:focus {
 .panel-actions {
   border: 1px solid var(--primary);
 }
-.action-buttons {
+.bug-action-form {
   display: grid;
-  gap: 8px;
-  margin-bottom: 10px;
+  gap: 14px;
+}
+.bug-action-form > label, .bug-action-form .grid-2 label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-size: 13px;
+}
+.bug-action-form fieldset { border: 0; padding: 0; margin: 0; }
+.bug-action-form fieldset .check { margin-top: 7px; }
+.bug-action-form p, .bug-action-form h2 { margin: 0; }
+.bug-reject-trigger {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.panel-actions > .bug-reject-trigger { border-top: 1px solid var(--border); padding-top: 14px; margin-top: 14px; }
+.bug-reject-dialog {
+  width: min(560px, calc(100vw - 32px));
+  padding: 24px;
+  color: var(--text);
+  border-radius: 12px;
+}
+.bug-reject-dialog::backdrop { background: rgb(17 24 39 / 44%); }
+.current-history {
+  padding: 12px 4px;
+  border-bottom: 2px solid var(--primary);
+  color: var(--primary);
+  font-weight: 600;
+}
+.history-details { white-space: pre-wrap; overflow-wrap: anywhere; }
+.history li .badge { margin-top: 4px; }
+.stepper { overflow-x: auto; }
+
+@media (max-width: 850px) {
+  .bug-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 650px) {
+  .notification-panel { right: 16px; }
+  .history li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
 dl {
   margin: 0;

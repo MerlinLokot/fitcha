@@ -1,12 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { getMe, signIn, signOut } from "../api/endpoints";
+import { getMe, signIn, signOut, signUp } from "../api/endpoints";
 import { ApiError } from "../api/client";
-import type { Me } from "../api/types";
+import type { Me, Registration } from "../api/types";
 
 type AuthState = {
   me: Me | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  register: (input: Registration) => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
 };
@@ -25,18 +26,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (current === request.current) setMe(user);
     } catch (e) {
       if (current === request.current && e instanceof ApiError && e.status === 401) setMe(null);
+    } finally {
+      if (current === request.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    refresh().finally(() => setLoading(false));
+    void refresh();
   }, [refresh]);
 
-  const login = async (email: string, password: string) => {
-    await signIn(email, password);
+  const loadSignedInProfile = async () => {
     const current = ++request.current;
     const user = await getMe();
     if (current === request.current) setMe(user);
+  };
+
+  const login = async (email: string, password: string) => {
+    await signIn(email, password);
+    await loadSignedInProfile();
+  };
+
+  const register = async (input: Registration) => {
+    await signUp(input);
+    await loadSignedInProfile();
   };
 
   const logout = async () => {
@@ -46,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ me, loading, login, logout, refresh }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ me, loading, login, register, logout, refresh }}>{children}</AuthContext.Provider>
   );
 }
 

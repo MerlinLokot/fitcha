@@ -7,6 +7,7 @@ import { errorHandler, ApiError } from "./http/errors";
 import { bugRoutes } from "./http/routes/bugRoutes";
 import { projectRoutes } from "./http/routes/projectRoutes";
 import { authRoutes } from "./http/routes/authRoutes";
+import { notificationRoutes } from "./http/routes/notificationRoutes";
 import { getMe } from "./services/projectService";
 
 export function createApp() {
@@ -31,10 +32,11 @@ export function createApp() {
 
   api.use(requireUser);
   api.get("/me", async (req, res) => {
-    res.json(await getMe(currentUser(req).id));
+    res.set("Cache-Control", "no-store").json(await getMe(currentUser(req).id));
   });
   api.use("/projects", projectRoutes);
   api.use("/bugs", bugRoutes);
+  api.use("/notifications", notificationRoutes);
 
   api.use(() => {
     throw new ApiError("NOT_FOUND", "Страница не найдена");
