@@ -454,6 +454,9 @@ textarea:focus {
   font-weight: 500;
   white-space: nowrap;
 }
+.bug-row { cursor: pointer; }
+.bug-row:hover, .bug-row:focus-within { background: #f3f6fd; }
+.bug-title a { color: inherit; }
 .bug-title {
   font-weight: 500;
 }
@@ -559,6 +562,7 @@ textarea:focus {
 
 .narrow {
   max-width: 900px;
+  margin-inline: auto;
 }
 .breadcrumbs {
   color: var(--muted);
