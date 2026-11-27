@@ -1,12 +1,11 @@
 import { once } from "node:events";
 import { vi } from "vitest";
-import { createTestSchema, migrateTestSchema } from "./postgresFixture";
+import { createTestSchema } from "./postgresFixture";
 
 export async function startTestApp() {
   const fixture = await createTestSchema();
   const origin = "http://localhost:5173";
   try {
-    await migrateTestSchema(fixture.db);
     vi.stubEnv("DATABASE_URL", fixture.url);
     vi.stubEnv("CORS_ORIGIN", origin);
     const { createApp } = await import("../src/app");

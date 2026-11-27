@@ -1,7 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { pool } from "./pool";
-import { applyMigrations } from "./migrations";
 
 async function main() {
   const sql = await readFile(path.resolve("db/init.sql"), "utf8");
@@ -10,7 +9,6 @@ async function main() {
     await client.query("BEGIN");
     await client.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
     await client.query(sql);
-    await applyMigrations(client);
     await client.query("COMMIT");
   } catch (err) {
     await client.query("ROLLBACK");

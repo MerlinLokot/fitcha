@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createTestSchema, migrateTestSchema, testDatabaseUrl } from "./postgresFixture";
+import { createTestSchema, testDatabaseUrl } from "./postgresFixture";
 
 describe.skipIf(!testDatabaseUrl)("database-backed authentication", () => {
   let fixture: Awaited<ReturnType<typeof createTestSchema>>;
@@ -10,7 +10,6 @@ describe.skipIf(!testDatabaseUrl)("database-backed authentication", () => {
 
   beforeAll(async () => {
     fixture = await createTestSchema();
-    await migrateTestSchema(fixture.db);
     vi.stubEnv("DATABASE_URL", fixture.url);
     auth = await import("../src/services/authService");
     ({ pool } = await import("../src/db/pool"));

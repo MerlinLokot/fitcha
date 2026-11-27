@@ -14,10 +14,25 @@ CREATE TYPE notification_type AS ENUM ('BUG_CREATED', 'BUG_ASSIGNED', 'BUG_UNASS
                                        'COMMENT_ADDED', 'MEMBER_ADDED');
 
 CREATE TABLE users (
-  id          uuid         PRIMARY KEY DEFAULT gen_random_uuid(),
-  full_name   varchar(100) NOT NULL CHECK (char_length(full_name) BETWEEN 2 AND 100),
-  email       varchar(254) NOT NULL UNIQUE CHECK (email = lower(email)),
-  created_at  timestamptz  NOT NULL DEFAULT now()
+  id            uuid         PRIMARY KEY DEFAULT gen_random_uuid(),
+  full_name     varchar(100) NOT NULL CHECK (char_length(full_name) BETWEEN 2 AND 100),
+  email         varchar(254) NOT NULL UNIQUE CHECK (email = lower(email)),
+  password_hash text,
+  created_at    timestamptz  NOT NULL DEFAULT now()
+);
+
+CREATE TABLE user_sessions (
+  token_hash bytea       PRIMARY KEY CHECK (octet_length(token_hash) = 32),
+  user_id    uuid        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL CHECK (expires_at > created_at)
+);
+
+CREATE TABLE login_attempts (
+  email_key     bytea       PRIMARY KEY CHECK (octet_length(email_key) = 32),
+  window_start  timestamptz NOT NULL,
+  failures      integer     NOT NULL DEFAULT 0 CHECK (failures BETWEEN 0 AND 5),
+  blocked_until timestamptz
 );
 
 CREATE TABLE projects (
@@ -114,3 +129,6 @@ CREATE INDEX bugs_assignee_idx              ON bugs (assignee_id);
 CREATE INDEX bugs_deadline_idx              ON bugs (deadline);
 CREATE INDEX bug_events_bug_created_idx     ON bug_events (bug_id, created_at);
 CREATE INDEX notifications_recipient_idx    ON notifications (recipient_id, read, created_at);
+CREATE INDEX user_sessions_expiry_idx      ON user_sessions (expires_at);
+CREATE INDEX user_sessions_user_idx        ON user_sessions (user_id);
+CREATE INDEX login_attempts_window_idx     ON login_attempts (window_start);
