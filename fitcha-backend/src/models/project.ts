@@ -12,6 +12,10 @@ export class Project {
   declare members: ProjectMember[];
   declare releases: Release[];
 
+  archive(): void {
+    this.status = "ARCHIVED";
+  }
+
   isActive(): boolean {
     return this.status === "ACTIVE";
   }

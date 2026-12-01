@@ -103,7 +103,7 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
       canManage: true,
       canCreateBugs: true,
       releases: [{ id: release.id, version: "2.0", plannedDate: "2100-01-03", status: "PLANNED" }],
-      members: expect.arrayContaining([{ userId: tester.id, fullName: "tester", roles: ["MANAGER", "TESTER"] }]),
+      members: expect.arrayContaining([{ userId: tester.id, fullName: "tester", email: "tester@example.test", roles: ["MANAGER", "TESTER"] }]),
     });
     expect((await get(`/projects/${project}`, outsider)).status).toBe(403);
     const { rows: [count] } = await app.db.query("SELECT count(*)::int AS open FROM bugs WHERE project_id = $1", [project]);
@@ -137,6 +137,36 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
     expect(await (await get(`/bugs?q=BUG-${first}`, tester)).json()).toMatchObject({ items: [{ id: first }], total: 1 });
     expect(await (await get(`/bugs?q=BUG-${first}`, outsider)).json()).toMatchObject({ items: [], total: 0 });
     expect(await (await get("/bugs?awaitingReview=true", tester)).json()).toMatchObject({ items: [], total: 0 });
+  });
+
+  it("manages projects, members and releases without losing the last manager", async () => {
+    const created = await post("/projects", manager, { name: "Managed project" });
+    expect(created.status).toBe(201);
+    const { id } = await created.json();
+    const path = `/projects/${id}`;
+    const change = (method: string, suffix: string, fields?: unknown, actor = manager) => app.request(path + suffix, {
+      method, headers: { Cookie: actor.cookie, Origin: app.origin, "Content-Type": "application/json" },
+      body: fields ? JSON.stringify(fields) : undefined,
+    });
+    expect(await (await get(path, manager)).json()).toMatchObject({ myRoles: ["MANAGER"] });
+    expect((await change("PATCH", "", { name: "Renamed project" }, outsider)).status).toBe(403);
+    expect((await change("PATCH", "", { name: "Renamed project", repositoryUrl: "https://example.test/repo" })).status).toBe(204);
+    expect((await change("PATCH", `/members/${manager.id}`, { roles: ["TESTER"] })).status).toBe(409);
+    expect((await change("DELETE", `/members/${manager.id}`)).status).toBe(409);
+    expect((await change("POST", "/members", { email: "tester@example.test", roles: ["TESTER"] })).status).toBe(204);
+    expect((await change("POST", "/members", { email: "tester@example.test", roles: ["MANAGER"] })).status).toBe(409);
+    expect(await (await get("/notifications", tester)).json()).toMatchObject({
+      items: expect.arrayContaining([expect.objectContaining({ projectId: id })]),
+    });
+    expect((await change("POST", "/releases", { version: "3.0" })).status).toBe(204);
+    expect((await change("POST", "/releases", { version: "3.0" })).status).toBe(409);
+    const { releases: [release] } = await (await get(path, manager)).json();
+    expect((await change("PATCH", `/releases/${release.id}`, { status: "RELEASED" })).status).toBe(204);
+    await openBug(tester, { projectId: id, foundInReleaseId: release.id });
+    expect((await change("DELETE", `/releases/${release.id}`)).status).toBe(409);
+    expect((await change("POST", "/archive")).status).toBe(204);
+    expect((await change("POST", "/releases", { version: "4.0" })).status).toBe(403);
+    expect(await (await get(path, tester)).json()).toMatchObject({ status: "ARCHIVED", canManage: false });
   });
 
   it("uses the same expected version for the update, event and notification", async () => {

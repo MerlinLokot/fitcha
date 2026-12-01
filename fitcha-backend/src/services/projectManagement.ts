@@ -1,0 +1,118 @@
+import type { EntityManager } from "typeorm";
+import { database } from "../db/database";
+import { AccessPolicy } from "../domain/accessPolicy";
+import type { Role } from "../domain/enums";
+import { bodyFields, memberInput, projectInput, releaseInput } from "../domain/projectInput";
+import { ApiError, forbidden, notFound, validationError } from "../http/errors";
+import { Bug } from "../models/bug";
+import { Project } from "../models/project";
+import { ProjectMember, ProjectMemberRole } from "../models/projectMember";
+import { Release, RELEASE_STATUSES, type ReleaseStatus } from "../models/release";
+import { notifyRecipients } from "../repositories/notificationRepository";
+import { findManagerIds, findMembership } from "../repositories/projectRepository";
+import { User } from "../models/user";
+
+async function manage<T>(userId: string, projectId: string, change: (db: EntityManager, project: Project) => Promise<T>) {
+  return database.transaction(async (db) => {
+    const project = await db.findOne(Project, { where: { id: projectId }, lock: { mode: "pessimistic_write" } });
+    if (!project) throw notFound("ПО не найдено");
+    const actor = await findMembership(db, projectId, userId);
+    if (!actor || !AccessPolicy.canManage(actor, project)) throw forbidden("Управление доступно менеджеру активного ПО");
+    return change(db, project);
+  });
+}
+
+function requiredProject(body: unknown) {
+  const { errors, values } = projectInput(body);
+  if (Object.keys(errors).length) throw validationError(errors);
+  return values;
+}
+
+async function addMembership(db: EntityManager, projectId: string, userId: string, roles: Role[]) {
+  const member = await db.save(ProjectMember, db.create(ProjectMember, { projectId, userId }));
+  await db.insert(ProjectMemberRole, roles.map((role) => ({ memberId: member.id, role })));
+}
+
+export async function createProject(userId: string, body: unknown) {
+  const values = requiredProject(body);
+  return database.transaction(async (db) => {
+    const project = await db.save(Project, db.create(Project, values));
+    await addMembership(db, project.id, userId, ["MANAGER"]);
+    return { id: project.id };
+  });
+}
+
+export function editProject(userId: string, projectId: string, body: unknown) {
+  return manage(userId, projectId, async (db, project) => {
+    await db.update(Project, project.id, requiredProject(body));
+  });
+}
+
+export function archiveProject(userId: string, projectId: string) {
+  return manage(userId, projectId, async (db, project) => {
+    project.archive();
+    await db.update(Project, project.id, { status: project.status });
+  });
+}
+
+export function addMember(userId: string, projectId: string, body: unknown) {
+  return manage(userId, projectId, async (db, project) => {
+    const { email, roles } = memberInput(body);
+    if (!email) throw validationError({ email: "Укажите корректный email" });
+    if (!roles.length) throw validationError({ roles: "Выберите хотя бы одну роль" });
+    const target = await db.findOneBy(User, { email });
+    if (!target) throw notFound("Пользователь не найден");
+    if (await db.existsBy(ProjectMember, { projectId, userId: target.id })) throw new ApiError("CONFLICT", "Уже в составе ПО");
+    await addMembership(db, projectId, target.id, roles);
+    await notifyRecipients(db, userId, [target.id], { projectId, type: "MEMBER_ADDED", text: `Вас добавили в ПО «${project.name}»` });
+  });
+}
+
+export function changeMember(userId: string, projectId: string, targetId: string, body?: unknown) {
+  return manage(userId, projectId, async (db) => {
+    const member = await findMembership(db, projectId, targetId);
+    if (!member) throw notFound("Участник не найден");
+    const removing = body === undefined;
+    const { roles } = memberInput(body);
+    if (!removing && !roles.length) throw validationError({ roles: "Выберите хотя бы одну роль" });
+    if (member.hasRole("MANAGER") && !roles.includes("MANAGER") && (await findManagerIds(db, projectId)).length === 1) {
+      throw new ApiError("CONFLICT", "В ПО должен остаться хотя бы один менеджер");
+    }
+    if (removing) {
+      await db.delete(ProjectMember, member.id);
+    } else {
+      await db.delete(ProjectMemberRole, { memberId: member.id });
+      await db.insert(ProjectMemberRole, roles.map((role) => ({ memberId: member.id, role })));
+    }
+  });
+}
+
+export function addRelease(userId: string, projectId: string, body: unknown) {
+  return manage(userId, projectId, async (db) => {
+    const { errors, values } = releaseInput(body);
+    if (Object.keys(errors).length) throw validationError(errors);
+    if (await db.existsBy(Release, { projectId, version: values.version })) {
+      throw new ApiError("CONFLICT", "Такая версия уже существует");
+    }
+    await db.insert(Release, { ...values, projectId });
+  });
+}
+
+export function changeRelease(userId: string, projectId: string, id: string, body?: unknown) {
+  return manage(userId, projectId, async (db) => {
+    const release = await db.findOneBy(Release, { id, projectId });
+    if (!release) throw notFound("Релиз не найден");
+    if (body === undefined) {
+      if (await db.exists(Bug, { where: [{ foundInReleaseId: id }, { fixedInReleaseId: id }] })) {
+        throw new ApiError("CONFLICT", "К релизу привязаны баги");
+      }
+      await db.delete(Release, id);
+      return;
+    }
+    const status = bodyFields(body).status as ReleaseStatus;
+    if (!RELEASE_STATUSES.includes(status)) throw validationError({ status: "Выберите статус релиза" });
+    if (status === "RELEASED") release.markReleased();
+    else release.status = status;
+    await db.update(Release, id, { status: release.status });
+  });
+}

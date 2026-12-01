@@ -11,6 +11,10 @@ export class Release {
   declare status: ReleaseStatus;
   declare project: Project;
 
+  markReleased(): void {
+    this.status = "RELEASED";
+  }
+
   toView() {
     const { id, version, plannedDate, status } = this;
     return { id, version, plannedDate, status };

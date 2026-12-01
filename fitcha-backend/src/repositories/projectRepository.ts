@@ -47,7 +47,7 @@ export async function listMembers(db: EntityManager, projectId: string) {
     .orderBy("account.fullName", "ASC").addOrderBy("assignment.role", "ASC")
     .getMany();
   return members.map((member) => ({
-    userId: member.userId, fullName: member.user.fullName, roles: member.roles,
+    userId: member.userId, fullName: member.user.fullName, email: member.user.email, roles: member.roles,
   }));
 }
 

@@ -27,7 +27,7 @@ export async function notifyRecipients(
   db: EntityManager,
   actorId: string,
   recipientIds: readonly (string | null)[],
-  notification: { type: NotificationType; text: string; bugId: number; projectId: string },
+  notification: { type: NotificationType; text: string; bugId?: number; projectId: string },
 ) {
   const recipients = [...new Set(recipientIds)].filter((id): id is string => id !== null && id !== actorId);
   if (recipients.length) await db.insert(Notification, recipients.map((recipientId) => ({ ...notification, recipientId })));

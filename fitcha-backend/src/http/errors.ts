@@ -9,7 +9,8 @@ export type ErrorCode =
   | "FORBIDDEN"
   | "NOT_FOUND"
   | "INVALID_TRANSITION"
-  | "INTERNAL_ERROR";
+  | "INTERNAL_ERROR"
+  | "CONFLICT";
 
 const STATUS: Record<ErrorCode, number> = {
   VALIDATION_ERROR: 400,
@@ -19,6 +20,7 @@ const STATUS: Record<ErrorCode, number> = {
   NOT_FOUND: 404,
   INVALID_TRANSITION: 409,
   INTERNAL_ERROR: 500,
+  CONFLICT: 409,
 };
 
 export class ApiError extends Error {
