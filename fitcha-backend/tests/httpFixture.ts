@@ -9,7 +9,8 @@ export async function startTestApp() {
     vi.stubEnv("DATABASE_URL", fixture.url);
     vi.stubEnv("CORS_ORIGIN", origin);
     const { createApp } = await import("../src/app");
-    const { pool } = await import("../src/db/pool");
+    const { database } = await import("../src/db/database");
+    await database.initialize();
     const server = createApp().listen(0, "127.0.0.1");
     await once(server, "listening");
     const address = server.address();
@@ -26,7 +27,7 @@ export async function startTestApp() {
             server.close((error) => error ? reject(error) : resolve());
             server.closeAllConnections();
           });
-          await pool.end();
+          await database.destroy();
         } finally {
           await fixture.close();
           vi.unstubAllEnvs();

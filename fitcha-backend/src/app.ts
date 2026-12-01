@@ -1,7 +1,7 @@
 import cors from "cors";
 import express from "express";
 import { config } from "./config";
-import { pool } from "./db/pool";
+import { database } from "./db/database";
 import { requireUser, currentUser, requireTrustedOrigin } from "./http/auth";
 import { errorHandler, ApiError } from "./http/errors";
 import { bugRoutes } from "./http/routes/bugRoutes";
@@ -24,7 +24,7 @@ export function createApp() {
   const api = express.Router();
 
   api.get("/health", async (_req, res) => {
-    await pool.query("SELECT 1");
+    await database.query("SELECT 1");
     res.json({ status: "ok" });
   });
   api.use(requireTrustedOrigin);

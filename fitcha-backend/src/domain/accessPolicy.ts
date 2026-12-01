@@ -1,34 +1,51 @@
-import type { BugAction, ProjectStatus, Role } from "./enums";
-
-export type Membership = {
-  userId: string;
-  roles: ReadonlySet<Role>;
-};
-
-export function isMember(m: Membership): boolean {
-  return m.roles.size > 0;
-}
-
-export function canView(m: Membership): boolean {
-  return isMember(m);
-}
-
-export function canCreateBug(m: Membership, projectStatus: ProjectStatus): boolean {
-  return m.roles.has("TESTER") && projectStatus === "ACTIVE";
-}
-
-export function canManage(m: Membership, projectStatus: ProjectStatus): boolean {
-  return m.roles.has("MANAGER") && projectStatus === "ACTIVE";
-}
+import type { Bug } from "../models/bug";
+import type { BugAction } from "./enums";
+import type { Project } from "../models/project";
+import type { ProjectMember } from "../models/projectMember";
 
 export type StageBugAction = Extract<BugAction, "PLAN" | "REPLAN" | "REJECT" | "TAKE">;
 
-export function canStartBugAction(m: Membership, projectStatus: ProjectStatus, action: StageBugAction): boolean {
-  return action === "TAKE"
-    ? projectStatus === "ACTIVE" && m.roles.has("DEVELOPER")
-    : canManage(m, projectStatus);
-}
+export class AccessPolicy {
+  static canView(actor: ProjectMember | null, projectId: string): boolean {
+    return actor !== null && actor.projectId === projectId && actor.roleAssignments.length > 0;
+  }
 
-export function canTakeBug(m: Membership, assigneeId: string | null): boolean {
-  return m.roles.has("DEVELOPER") && m.userId === assigneeId;
+  static canCreateBug(actor: ProjectMember, project: Project): boolean {
+    return actor.projectId === project.id && project.isActive() && actor.hasRole("TESTER");
+  }
+
+  static canManage(actor: ProjectMember, project: Project): boolean {
+    return actor.projectId === project.id && project.isActive() && actor.hasRole("MANAGER");
+  }
+
+  static canStartBugAction(actor: ProjectMember, project: Project, action: StageBugAction): boolean {
+    return action === "TAKE"
+      ? actor.projectId === project.id && project.isActive() && actor.hasRole("DEVELOPER")
+      : AccessPolicy.canManage(actor, project);
+  }
+
+  static canTakeBug(actor: ProjectMember, assigneeId: string | null): boolean {
+    return actor.hasRole("DEVELOPER") && actor.userId === assigneeId;
+  }
+
+  static can(actor: ProjectMember, action: BugAction, bug: Bug): boolean {
+    if (!AccessPolicy.canView(actor, bug.projectId) || !bug.project.isActive()) return false;
+    switch (action) {
+      case "PLAN":
+      case "REPLAN":
+      case "REJECT":
+        return AccessPolicy.canManage(actor, bug.project);
+      case "TAKE":
+        return AccessPolicy.canTakeBug(actor, bug.assigneeId);
+      case "SUBMIT":
+        return actor.userId === bug.assigneeId;
+      case "CLOSE":
+      case "RETURN":
+        return actor.hasRole("TESTER") && actor.userId !== bug.assigneeId;
+      case "COMMENT":
+        return true;
+      case "ADD_ATTACHMENT":
+        return !bug.isFinal();
+    }
+  }
 }

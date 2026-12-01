@@ -1,40 +1,47 @@
-import { pool } from "../db/pool";
-import { canCreateBug, canManage, canView } from "../domain/accessPolicy";
+import { database } from "../db/database";
+import { AccessPolicy } from "../domain/accessPolicy";
 import { forbidden, notFound } from "../http/errors";
+import type { ProjectMember } from "../models/projectMember";
 import * as projects from "../repositories/projectRepository";
 import { countUnread } from "../repositories/notificationRepository";
 import { findUserById } from "../repositories/userRepository";
 
+function projectListItem(member: ProjectMember) {
+  const { id, name, status } = member.project;
+  return { id, name, status, myRoles: member.roles.length ? member.roles : null };
+}
+
 export async function getMe(userId: string) {
-  const user = await findUserById(pool, userId);
-  const list = await projects.listProjectsForUser(pool, userId, true);
-  const canCreateBugs = list.some((p) =>
-    canCreateBug({ userId, roles: new Set(p.myRoles) }, p.status),
-  );
+  const db = database.manager;
+  const [user, list] = await Promise.all([findUserById(db, userId), projects.listProjectsForUser(db, userId, true)]);
   return {
-    user,
-    projects: list.map((p) => ({ id: p.id, name: p.name, status: p.status, myRoles: p.myRoles })),
-    canCreateBugs,
-    unreadNotifications: await countUnread(pool, userId),
+    user: user?.toProfile() ?? null,
+    projects: list.map(({ member }) => projectListItem(member)),
+    canCreateBugs: list.some(({ member }) => AccessPolicy.canCreateBug(member, member.project)),
+    unreadNotifications: user ? await user.unreadCount((id) => countUnread(db, id)) : 0,
   };
 }
 
 export async function listProjects(userId: string, includeArchived: boolean) {
-  return projects.listProjectsForUser(pool, userId, includeArchived);
+  return (await projects.listProjectsForUser(database.manager, userId, includeArchived))
+    .map(({ member, openBugs }) => ({ ...projectListItem(member), openBugs }));
 }
 
 export async function getProject(userId: string, projectId: string) {
-  const project = await projects.findProjectById(pool, projectId);
+  const db = database.manager;
+  const project = await projects.findProjectById(db, projectId);
   if (!project) throw notFound("ПО не найдено");
-  const roles = await projects.findRoles(pool, projectId, userId);
-  const me = { userId, roles: new Set(roles) };
-  if (!canView(me)) throw forbidden("Вы не участник этого ПО");
+  const me = await projects.findMembership(db, projectId, userId);
+  if (!me || !AccessPolicy.canView(me, projectId)) throw forbidden("Вы не участник этого ПО");
+
+  const [members, releases] = await Promise.all([projects.listMembers(db, projectId), projects.listReleases(db, projectId)]);
+  const { id, name, description, repositoryUrl, status, createdAt } = project;
   return {
-    ...project,
-    myRoles: roles,
-    canCreateBugs: canCreateBug(me, project.status),
-    canManage: canManage(me, project.status),
-    members: await projects.listMembers(pool, projectId),
-    releases: await projects.listReleases(pool, projectId),
+    id, name, description, repositoryUrl, status, createdAt,
+    myRoles: me.roles,
+    canCreateBugs: AccessPolicy.canCreateBug(me, project),
+    canManage: AccessPolicy.canManage(me, project),
+    members,
+    releases: releases.map((release) => release.toView()),
   };
 }

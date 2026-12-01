@@ -4,7 +4,7 @@ import { createTestSchema, testDatabaseUrl } from "./postgresFixture";
 describe.skipIf(!testDatabaseUrl)("database-backed authentication", () => {
   let fixture: Awaited<ReturnType<typeof createTestSchema>>;
   let auth: typeof import("../src/services/authService");
-  let pool: typeof import("../src/db/pool").pool;
+  let database: typeof import("../src/db/database").database;
   const password = "a-test-password";
   const registration = (email: string) => ({ fullName: "Тестовый пользователь", email, password, confirmPassword: password });
 
@@ -12,11 +12,12 @@ describe.skipIf(!testDatabaseUrl)("database-backed authentication", () => {
     fixture = await createTestSchema();
     vi.stubEnv("DATABASE_URL", fixture.url);
     auth = await import("../src/services/authService");
-    ({ pool } = await import("../src/db/pool"));
+    ({ database } = await import("../src/db/database"));
+    await database.initialize();
   });
 
   afterAll(async () => {
-    await pool?.end();
+    if (database?.isInitialized) await database.destroy();
     await fixture?.close();
     vi.unstubAllEnvs();
   });

@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import { QueryFailedError } from "typeorm";
 import type { FieldErrors } from "../domain/bugDraft";
 
 export type ErrorCode =
@@ -57,6 +58,12 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     res.status(400).json({ code: "VALIDATION_ERROR", message: "Некорректный JSON в теле запроса" });
     return;
   }
-  console.error(err);
+  if (err instanceof QueryFailedError) {
+    // TypeORM's error includes SQL parameters, including password and session hashes.
+    const { code, constraint } = err.driverError as { code?: string; constraint?: string };
+    console.error("Ошибка запроса PostgreSQL", { code, constraint });
+  } else {
+    console.error(err);
+  }
   res.status(500).json({ code: "INTERNAL_ERROR", message: "Что-то пошло не так, попробуйте ещё раз" });
 }

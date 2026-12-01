@@ -3,7 +3,7 @@ import { BUG_STATUSES, PRIORITIES, type BugStatus, type Priority } from "../../d
 import { parseBugId } from "../../domain/bugActionInput";
 import * as bugService from "../../services/bugService";
 import { executeBugAction } from "../../services/bugActionService";
-import { isStageCommand, stageCommands } from "../../services/bugCommands";
+import { isStageCommand } from "../../services/bugCommands";
 import { currentUser } from "../auth";
 import { ApiError, validationError } from "../errors";
 
@@ -72,5 +72,5 @@ bugRoutes.post("/:id/actions", async (req, res) => {
   const fields = req.body && typeof req.body === "object" ? req.body as Record<string, unknown> : {};
   const action = fields.action;
   if (!isStageCommand(action)) throw validationError({ action: "Действие недоступно" });
-  res.json(await executeBugAction(currentUser(req).id, bugId(req.params.id), action, fields, stageCommands[action]));
+  res.json(await executeBugAction(currentUser(req).id, bugId(req.params.id), action, fields));
 });

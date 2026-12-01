@@ -7,7 +7,6 @@ import { PriorityLabel, StatusBadge } from "../components/Badges";
 import { Stepper } from "../components/Stepper";
 import { BugActions } from "../components/BugActions";
 import {
-  EVENT_LABEL,
   formatDate,
   formatDateTime,
   REJECTION_LABEL,
@@ -122,7 +121,7 @@ function BugDetailsView({ id }: { id: string }) {
                     <li key={e.id}>
                       <span className="muted small">{formatDateTime(e.createdAt)}</span>
                       <div>
-                        <b>{e.authorName}</b> {EVENT_LABEL[e.type]}
+                        <b>{e.authorName}</b> {e.summary}
                         {e.details && <div className="history-details">{e.details}</div>}
                         {e.toStatus && <StatusBadge status={e.toStatus} />}
                       </div>

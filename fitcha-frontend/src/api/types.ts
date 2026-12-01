@@ -118,6 +118,7 @@ export type BugDetails = {
 export type BugEvent = {
   id: number;
   type: EventType;
+  summary: string;
   fromStatus: BugStatus | null;
   toStatus: BugStatus | null;
   details: string | null;

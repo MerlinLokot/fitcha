@@ -1,9 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
-import { inTransaction, pool, type Db } from "../db/pool";
+import type { EntityManager } from "typeorm";
+import { database } from "../db/database";
 import { checkPassword, hashPassword, normalizeEmail, registrationFields, validPassword } from "../domain/userCredentials";
 import { ApiError, validationError } from "../http/errors";
 import * as sessions from "../repositories/authRepository";
-import { findCredentials, insertUser, type User } from "../repositories/userRepository";
+import { findCredentials, insertUser } from "../repositories/userRepository";
 
 const loginWindowMs = 10 * 60 * 1000;
 export const sessionLifetimeMs = 7 * 24 * 60 * 60 * 1000;
@@ -14,10 +15,10 @@ function digest(value: string) {
   return createHash("sha256").update(value).digest();
 }
 
-async function issueSession(db: Db, user: User, now: Date) {
+async function issueSession(db: EntityManager, userId: string, now: Date) {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(now.getTime() + sessionLifetimeMs);
-  await sessions.insertSession(db, digest(token), user.id, now, expiresAt);
+  await sessions.insertSession(db, digest(token), userId, now, expiresAt);
   return { token, expiresAt };
 }
 
@@ -26,10 +27,10 @@ export async function register(body: unknown, now = new Date()) {
   if (!validated.ok) throw validationError(validated.fields);
   const { fullName, email, password } = validated;
   const passwordHash = await hashPassword(password);
-  return inTransaction(async (client) => {
-    const user = await insertUser(client, fullName, email, passwordHash);
-    if (!user) throw validationError({ email: "Этот email уже зарегистрирован" });
-    return issueSession(client, user, now);
+  return database.transaction(async (client) => {
+    const userId = await insertUser(client, fullName, email, passwordHash);
+    if (!userId) throw validationError({ email: "Этот email уже зарегистрирован" });
+    return issueSession(client, userId, now);
   });
 }
 
@@ -38,15 +39,15 @@ export async function login(body: unknown, clock = () => new Date()) {
   const email = normalizeEmail(input.email);
   if (!email) throw loginFailure();
   const key = digest(email);
-  const result = await inTransaction(async (client) => {
+  const result = await database.transaction(async (client) => {
     const record = await sessions.lockAttempts(client, key, clock());
     const now = clock();
     if (record.blockedUntil && record.blockedUntil > now) return { ok: false as const, blocked: true };
     const user = await findCredentials(client, email);
     const password = validPassword(input.password) ? input.password : null;
-    if (password && await checkPassword(password, user?.passwordHash ?? null) && user) {
+    if (password && await (user ? user.checkPassword(password) : checkPassword(password, null)) && user) {
       await sessions.clearAttempts(client, key);
-      return { ok: true as const, session: await issueSession(client, user, now) };
+      return { ok: true as const, session: await issueSession(client, user.id, now) };
     }
     const sameWindow = !record.blockedUntil && now.getTime() - record.windowStart.getTime() < loginWindowMs;
     const failures = (sameWindow ? record.failures : 0) + 1;
@@ -61,9 +62,9 @@ export async function login(body: unknown, clock = () => new Date()) {
 const validToken = (token: string | undefined): token is string => !!token && /^[A-Za-z0-9_-]{43}$/.test(token);
 
 export async function sessionUser(token: string | undefined) {
-  return validToken(token) ? sessions.findSessionUser(pool, digest(token)) : null;
+  return validToken(token) ? sessions.findSessionUser(database.manager, digest(token)) : null;
 }
 
 export async function logout(token: string | undefined) {
-  if (validToken(token)) await sessions.deleteSession(pool, digest(token));
+  if (validToken(token)) await sessions.deleteSession(database.manager, digest(token));
 }

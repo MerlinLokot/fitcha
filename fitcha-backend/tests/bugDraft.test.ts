@@ -1,7 +1,9 @@
 /** Проверка полей нового бага (BugDraft) по словарю данных. */
 import { describe, expect, it } from "vitest";
 import { validateBugDraft } from "../src/domain/bugDraft";
-import { canCreateBug } from "../src/domain/accessPolicy";
+import { AccessPolicy } from "../src/domain/accessPolicy";
+import { Project } from "../src/models/project";
+import { ProjectMember } from "../src/models/projectMember";
 
 const valid = {
   projectId: "10000000-0000-4000-8000-000000000001",
@@ -49,11 +51,14 @@ describe("validateBugDraft", () => {
 });
 
 describe("AccessPolicy.canCreateBug (BR-04)", () => {
-  const m = (...roles: ("MANAGER" | "DEVELOPER" | "TESTER")[]) => ({ userId: "u", roles: new Set(roles) });
-  it("тестировщик в активном ПО — может", () => expect(canCreateBug(m("TESTER"), "ACTIVE")).toBe(true));
-  it("тестировщик в архивном ПО — нет", () => expect(canCreateBug(m("TESTER"), "ARCHIVED")).toBe(false));
+  const m = (...roles: ("MANAGER" | "DEVELOPER" | "TESTER")[]) => Object.assign(new ProjectMember(), {
+    projectId: "project-1", roleAssignments: roles.map((role) => ({ role })),
+  });
+  const project = (status: Project["status"]) => Object.assign(new Project(), { id: "project-1", status });
+  it("тестировщик в активном ПО — может", () => expect(AccessPolicy.canCreateBug(m("TESTER"), project("ACTIVE"))).toBe(true));
+  it("тестировщик в архивном ПО — нет", () => expect(AccessPolicy.canCreateBug(m("TESTER"), project("ARCHIVED"))).toBe(false));
   it("менеджер и разработчик — нет", () => {
-    expect(canCreateBug(m("MANAGER"), "ACTIVE")).toBe(false);
-    expect(canCreateBug(m("DEVELOPER"), "ACTIVE")).toBe(false);
+    expect(AccessPolicy.canCreateBug(m("MANAGER"), project("ACTIVE"))).toBe(false);
+    expect(AccessPolicy.canCreateBug(m("DEVELOPER"), project("ACTIVE"))).toBe(false);
   });
 });

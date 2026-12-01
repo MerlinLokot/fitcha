@@ -1,13 +1,13 @@
 import type { NextFunction, Request, Response } from "express";
 import { config } from "../config";
-import type { User } from "../repositories/userRepository";
+import type { UserProfile } from "../models/user";
 import { sessionUser } from "../services/authService";
 import { ApiError, forbidden } from "./errors";
 
 declare global {
   namespace Express {
     interface Request {
-      user?: User;
+      user?: UserProfile;
     }
   }
 }
@@ -43,7 +43,7 @@ export async function requireUser(req: Request, _res: Response, next: NextFuncti
   next();
 }
 
-export function currentUser(req: Request): User {
+export function currentUser(req: Request): UserProfile {
   if (!req.user) throw new ApiError("UNAUTHORIZED", "Войдите в систему");
   return req.user;
 }

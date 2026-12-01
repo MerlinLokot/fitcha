@@ -1,4 +1,4 @@
-import { inTransaction, pool } from "./pool";
+import { inTransaction, pool } from "./scriptPool";
 import type { BugStatus, EventType, Priority, Role } from "../domain/enums";
 import { today } from "../services/clock";
 

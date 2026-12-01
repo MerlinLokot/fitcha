@@ -4,34 +4,39 @@
  * Каждая строка таблицы «Статусы и переходы» — отдельный тест.
  */
 import { describe, expect, it } from "vitest";
-import type { Membership } from "../src/domain/accessPolicy";
-import {
-  allowedActions,
-  checkAction,
-  isFinal,
-  isOverdue,
-  nextStatus,
-  TRANSITIONS,
-  type BugState,
-} from "../src/domain/bugWorkflow";
-import { BUG_STATUSES, type BugAction, type BugStatus, type Role } from "../src/domain/enums";
+import { Bug } from "../src/models/bug";
+import { bugWorkflow, TRANSITIONS } from "../src/domain/bugWorkflow";
+import { Project } from "../src/models/project";
+import { ProjectMember } from "../src/models/projectMember";
+
+const checkAction = bugWorkflow.checkAction.bind(bugWorkflow);
+const allowedActions = (bug: Bug, actor: ProjectMember) => [...bugWorkflow.allowedActions(bug, actor)];
+const { isFinal, isOverdue, statusAfter: nextStatus } = Bug;
+import { BUG_STATUSES, type BugAction, type BugStatus, type ProjectStatus, type Role } from "../src/domain/enums";
 
 const DEV = "dev-1";
 const OTHER_DEV = "dev-2";
 
-const actor = (userId: string, ...roles: Role[]): Membership => ({ userId, roles: new Set(roles) });
+const actor = (userId: string, ...roles: Role[]) => Object.assign(new ProjectMember(), {
+  projectId: "project-1",
+  userId,
+  roleAssignments: roles.map((role) => ({ role })),
+});
 const manager = actor("mgr", "MANAGER");
 const developer = actor(DEV, "DEVELOPER"); // ответственный в тестах
 const otherDeveloper = actor(OTHER_DEV, "DEVELOPER");
 const tester = actor("qa", "TESTER");
 const stranger = actor("x"); // не участник ПО
 
-const bug = (status: BugStatus, over: Partial<BugState> = {}): BugState => ({
-  status,
-  assigneeId: status === "NEW" ? null : DEV,
-  projectStatus: "ACTIVE",
-  ...over,
-});
+const bug = (status: BugStatus, overrides: { projectId?: string; projectStatus?: ProjectStatus } = {}) => {
+  const { projectId = "project-1", projectStatus = "ACTIVE" } = overrides;
+  return Object.assign(new Bug(), {
+    status,
+    assigneeId: status === "NEW" ? null : DEV,
+    projectId,
+    project: Object.assign(new Project(), { id: projectId, status: projectStatus }),
+  });
+};
 
 describe("таблица переходов", () => {
   it("содержит ровно переходы T2–T8 из модели", () => {
@@ -48,7 +53,7 @@ describe("таблица переходов", () => {
 });
 
 // Разрешённые переходы: [номер, действие, из статуса, кто, в статус]
-const allowed: [string, BugAction, BugStatus, Membership, BugStatus][] = [
+const allowed: [string, BugAction, BugStatus, ProjectMember, BugStatus][] = [
   ["T2", "PLAN", "NEW", manager, "PLANNED"],
   ["T3", "REPLAN", "PLANNED", manager, "PLANNED"],
   ["T3", "REPLAN", "IN_PROGRESS", manager, "IN_PROGRESS"],
@@ -134,6 +139,12 @@ describe("запрещённые комбинации статуса и роли
     expect(allowedActions(archived, manager)).toEqual([]);
     expect(checkAction(archived, manager, "PLAN")).toMatchObject({ ok: false, error: "FORBIDDEN" });
   });
+});
+
+it("не использует роль из другого ПО", () => {
+  const subject = bug("NEW", { projectId: "project-2" });
+  expect(allowedActions(subject, manager)).toEqual([]);
+  expect(checkAction(subject, manager, "PLAN")).toMatchObject({ ok: false, error: "FORBIDDEN" });
 });
 
 describe("конечные статусы (BR-16)", () => {

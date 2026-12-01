@@ -1,52 +1,51 @@
-import type { Db } from "../db/pool";
+import type { EntityManager } from "typeorm";
 import { planFields } from "../domain/bugActionInput";
-import { bugKey, nextStatus } from "../domain/bugWorkflow";
+import type { Bug } from "../models/bug";
 import { validationError } from "../http/errors";
-import type { BugRow } from "../repositories/bugRepository";
-import { findRoles } from "../repositories/projectRepository";
-import { findUserById } from "../repositories/userRepository";
-import type { PrepareBugAction } from "./bugActionService";
+import { findMembership } from "../repositories/projectRepository";
+import type { ExecuteBugCommand } from "./bugActionService";
 import { today } from "./clock";
 
-async function validatedPlan(db: Db, bug: BugRow, fields: Record<string, unknown>) {
+async function validatedPlan(db: EntityManager, bug: Bug, fields: Record<string, unknown>) {
   const read = planFields(fields, today(), bug.priority);
   if (!read.ok) throw validationError(read.fields);
-  const roles = await findRoles(db, bug.projectId, read.plan.assigneeId, true);
-  if (!roles.includes("DEVELOPER")) throw validationError({ assigneeId: "Выберите разработчика этого ПО" });
-  return read.plan;
+  const member = await findMembership(db, bug.projectId, read.plan.assigneeId, true);
+  if (!member?.hasRole("DEVELOPER")) throw validationError({ assigneeId: "Выберите разработчика этого ПО" });
+  return { ...read.plan, assignee: member.user };
 }
 
-export const preparePlan: PrepareBugAction = async (db, bug, fields) => {
+export const preparePlan: ExecuteBugCommand = async (db, bug, fields) => {
   const plan = await validatedPlan(db, bug, fields);
+  bug.plan(plan.assignee, plan.deadline, plan.planningBasis, plan.priority);
   return {
-    change: { ...plan, status: nextStatus("PLAN", bug) },
     event: "PLANNED",
     details: plan.planningBasis,
-    notifications: [{ type: "BUG_ASSIGNED", recipients: [plan.assigneeId], text: `${bugKey(bug.id)}: вам назначен баг` }],
+    notifications: [{ type: "BUG_ASSIGNED", recipients: [plan.assigneeId], text: `${bug.getKey()}: вам назначен баг` }],
   };
 };
 
-export const prepareReplan: PrepareBugAction = async (db, bug, fields) => {
+export const prepareReplan: ExecuteBugCommand = async (db, bug, fields) => {
   const plan = await validatedPlan(db, bug, { assigneeId: bug.assigneeId, deadline: bug.deadline, ...fields });
   const reassigned = plan.assigneeId !== bug.assigneeId;
   if (!reassigned && plan.deadline === bug.deadline && plan.priority === bug.priority) {
     throw validationError({ plan: "Измените ответственного, дедлайн или приоритет" });
   }
-  const name = reassigned ? (await findUserById(db, plan.assigneeId))!.fullName : bug.assigneeName;
+  const name = plan.assignee.fullName;
   const details = [
-    `Ответственный: ${bug.assigneeName ?? "—"} → ${name ?? "—"}`,
+    `Ответственный: ${bug.assignee?.fullName ?? "—"} → ${name ?? "—"}`,
     `Дедлайн: ${bug.deadline ?? "—"} → ${plan.deadline}`,
     `Приоритет: ${bug.priority} → ${plan.priority}`,
     `Основание: ${plan.planningBasis}`,
   ].join("\n");
-  const key = bugKey(bug.id);
+  const key = bug.getKey();
+  const previousAssignee = bug.assigneeId;
+  bug.replan(plan.assignee, plan.deadline, plan.planningBasis, plan.priority);
   return {
-    change: { ...plan, status: nextStatus("REPLAN", bug, { newAssigneeId: plan.assigneeId }) },
     event: "REPLANNED",
     details,
     notifications: reassigned ? [
       { type: "BUG_ASSIGNED", recipients: [plan.assigneeId], text: `${key}: вам назначен баг` },
-      { type: "BUG_UNASSIGNED", recipients: [bug.assigneeId], text: `${key}: вам больше не назначен этот баг` },
+      { type: "BUG_UNASSIGNED", recipients: [previousAssignee], text: `${key}: вам больше не назначен этот баг` },
     ] : [
       { type: "PLAN_CHANGED", recipients: [plan.assigneeId], text: `${key}: изменился план исправления` },
     ],
