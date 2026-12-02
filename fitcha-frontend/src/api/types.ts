@@ -66,7 +66,9 @@ export type ProjectDetails = {
   status: ProjectStatus;
   myRoles: Role[];
   canCreateBugs: boolean;
-  members: { userId: string; fullName: string; roles: Role[] }[];
+  canManage: boolean;
+  repositoryUrl: string | null;
+  members: { userId: string; fullName: string; email: string; roles: Role[] }[];
   releases: Release[];
 };
 

@@ -63,7 +63,7 @@ export function NotificationMenu({ initialUnread }: { initialUnread: number }) {
         navigate(`/bugs/${item.bugId}`);
       } else if (item?.projectId) {
         setOpen(false);
-        navigate(`/bugs?projectId=${encodeURIComponent(item.projectId)}`);
+        navigate(`/projects?id=${encodeURIComponent(item.projectId)}`);
       }
       await refresh();
     } catch (failure) {

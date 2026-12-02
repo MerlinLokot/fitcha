@@ -4,6 +4,7 @@ import { Layout } from "./components/Layout";
 import { BugListPage } from "./pages/BugListPage";
 import { LoginPage } from "./pages/LoginPage";
 import { NewBugPage } from "./pages/NewBugPage";
+import { ProjectsPage } from "./pages/ProjectsPage";
 import { BugPage } from "./pages/BugPage";
 import { RegisterPage } from "./pages/RegisterPage";
 
@@ -21,6 +22,7 @@ export function App() {
       >
         <Route path="/" element={<Navigate to="/bugs" replace />} />
         <Route path="/bugs" element={<BugListPage />} />
+        <Route path="/projects" element={<ProjectsPage />} />
         <Route path="/bugs/new" element={<NewBugPage />} />
         <Route path="/bugs/:id" element={<BugPage />} />
         <Route

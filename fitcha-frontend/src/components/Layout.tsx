@@ -34,6 +34,7 @@ export function Layout() {
           <NavLink to="/bugs" end={false}>
             Баги
           </NavLink>
+          <NavLink to="/projects">ПО и релизы</NavLink>
         </nav>
         <div className="topbar-right">
           {me.canCreateBugs && (

@@ -34,3 +34,10 @@ export function createBug(form: NewBug) {
   const body = Object.fromEntries(Object.entries(form).filter(([, v]) => v !== ""));
   return api<BugDetails>("/bugs", { method: "POST", body });
 }
+
+export const listProjects = (includeArchived: boolean) =>
+  api<(Me["projects"][number] & { openBugs: number })[]>(`/projects?includeArchived=${includeArchived}`);
+export const createProject = (body: { name: string; description: string; repositoryUrl: string }) =>
+  api<{ id: string }>("/projects", { method: "POST", body });
+export const changeProject = (path: string, method: "POST" | "PATCH" | "DELETE", body?: Record<string, unknown>) =>
+  api<void>(`/projects/${path}`, { method, body });
