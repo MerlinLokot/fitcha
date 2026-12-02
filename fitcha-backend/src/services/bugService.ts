@@ -1,3 +1,4 @@
+import type { EntityManager } from "typeorm";
 import { database } from "../db/database";
 import { AccessPolicy } from "../domain/accessPolicy";
 import { Bug } from "../models/bug";
@@ -19,7 +20,9 @@ function releaseView(release: Bug["foundIn"]) {
   return release && { id: release.id, version: release.version };
 }
 
-export function toDetails(bug: Bug, me: ProjectMember) {
+export async function toDetails(db: EntityManager, bug: Bug, me: ProjectMember) {
+  const links = await bugs.listCommitLinks(db, bug.id);
+
   return {
     id: bug.id,
     key: bug.getKey(),
@@ -40,6 +43,7 @@ export function toDetails(bug: Bug, me: ProjectMember) {
     planningBasis: bug.planningBasis,
     foundIn: releaseView(bug.foundIn),
     fixedIn: releaseView(bug.fixedIn),
+    links: links.map(({ id, url, type, label }) => ({ id, url, type, label })),
     rejectionReason: bug.rejectionReason,
     duplicateOf: bug.duplicateOfId ? { id: bug.duplicateOfId, key: Bug.getKey(bug.duplicateOfId) } : null,
     returnCount: bug.returnCount,
@@ -76,7 +80,7 @@ export async function createBug(userId: string, body: unknown) {
       bugId: id,
       projectId: project.id,
     });
-    return toDetails((await bugs.findBugById(tx, id))!, me);
+    return toDetails(tx, (await bugs.findBugById(tx, id))!, me);
   });
 }
 
@@ -90,7 +94,7 @@ async function getVisibleBug(userId: string, id: number) {
 
 export async function getBug(userId: string, id: number) {
   const { bug, me } = await getVisibleBug(userId, id);
-  return toDetails(bug, me);
+  return toDetails(database.manager, bug, me);
 }
 
 export async function getHistory(userId: string, id: number) {

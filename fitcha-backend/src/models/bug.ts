@@ -1,4 +1,5 @@
 import type { BugAction, BugStatus, Priority, RejectionReason } from "../domain/enums";
+import type { CommitLink } from "./commitLink";
 import type { Project } from "./project";
 import type { Release } from "./release";
 import type { User } from "./user";
@@ -33,6 +34,7 @@ export class Bug {
   declare assignee: User | null;
   declare foundIn: Release | null;
   declare fixedIn: Release | null;
+  declare commitLinks: CommitLink[];
   declare duplicateOf: Bug | null;
 
   getKey(): string {
@@ -66,6 +68,24 @@ export class Bug {
 
   take(): void {
     this.status = Bug.statusAfter("TAKE", this);
+  }
+
+  submit(links: CommitLink[], fixedIn: Release): void {
+    this.status = Bug.statusAfter("SUBMIT", this);
+    this.commitLinks = links;
+    this.fixedIn = fixedIn;
+    this.fixedInReleaseId = fixedIn.id;
+  }
+
+  close(): void {
+    this.status = Bug.statusAfter("CLOSE", this);
+    this.closedAt = new Date();
+  }
+
+  returnForRework(reason: string): string {
+    this.status = Bug.statusAfter("RETURN", this);
+    this.returnCount++;
+    return reason;
   }
 
   private assignPlan(assignee: User, deadline: string, basis: string, priority: Priority): void {

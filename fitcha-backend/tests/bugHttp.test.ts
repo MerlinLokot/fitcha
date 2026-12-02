@@ -169,6 +169,58 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
     expect(await (await get(path, tester)).json()).toMatchObject({ status: "ARCHIVED", canManage: false });
   });
 
+  it("submits a fix, rejects self-review, returns it and closes after resubmission", async () => {
+    const { rows: [release] } = await app.db.query(
+      "INSERT INTO releases (project_id,version) VALUES ($1,'review-1') RETURNING id", [project],
+    );
+    const id = await openBug();
+    expect((await action(id, manager, plan())).status).toBe(200);
+    expect((await action(id, developer, { action: "TAKE", version: 1 })).status).toBe(200);
+    const submission = {
+      action: "SUBMIT", version: 2, releaseId: release.id,
+      links: ["https://example.test/team/repo/pull/42"], note: "Проверить Chrome",
+    };
+    expect((await action(id, substitute, submission)).status).toBe(403);
+    expect((await action(id, developer, { ...submission, links: ["ftp://example.test/invalid"] })).status).toBe(400);
+    const submitted = await action(id, developer, submission);
+    expect(submitted.status).toBe(200);
+    expect(await submitted.json()).toMatchObject({
+      status: "IN_REVIEW", version: 3, fixedIn: { id: release.id },
+      links: [{ label: "MR #42", type: "MERGE_REQUEST" }],
+    });
+    const { rows: [member] } = await app.db.query(
+      "SELECT id FROM project_members WHERE project_id=$1 AND user_id=$2", [project, developer.id],
+    );
+    await app.db.query("INSERT INTO project_member_roles (member_id,role) VALUES ($1,'TESTER')", [member.id]);
+    try {
+      expect((await action(id, developer, { action: "CLOSE", version: 3 })).status).toBe(403);
+      expect((await action(id, tester, { action: "RETURN", version: 3 })).status).toBe(400);
+      expect((await action(id, tester, { action: "RETURN", version: 3, note: "Нужна правка для Safari" })).status).toBe(200);
+      const resubmitted = await action(id, developer, {
+        ...submission, version: 4, links: [...submission.links, "https://example.test/team/repo/commit/abc123"],
+      });
+      expect(await resubmitted.json()).toMatchObject({
+        returnCount: 1, links: [{ label: "MR #42" }, { label: "Коммит abc123" }],
+      });
+      const closed = await action(id, tester, { action: "CLOSE", version: 5 });
+      expect(await closed.json()).toMatchObject({ status: "CLOSED", version: 6, closedAt: expect.any(String) });
+      const notifications = await app.db.query(
+        "SELECT recipient_id, type FROM notifications WHERE bug_id=$1 AND type IN ('BUG_SUBMITTED','BUG_RETURNED','BUG_CLOSED') ORDER BY id", [id],
+      );
+      expect(notifications.rows.filter((row) => row.type === "BUG_SUBMITTED")).toEqual([
+        { recipient_id: tester.id, type: "BUG_SUBMITTED" }, { recipient_id: tester.id, type: "BUG_SUBMITTED" },
+      ]);
+      expect(notifications.rows).toEqual(expect.arrayContaining([
+        { recipient_id: developer.id, type: "BUG_RETURNED" },
+        { recipient_id: developer.id, type: "BUG_CLOSED" },
+        { recipient_id: manager.id, type: "BUG_CLOSED" },
+      ]));
+      expect(notifications.rows).not.toContainEqual({ recipient_id: tester.id, type: "BUG_CLOSED" });
+    } finally {
+      await app.db.query("DELETE FROM project_member_roles WHERE member_id=$1 AND role='TESTER'", [member.id]);
+    }
+  });
+
   it("uses the same expected version for the update, event and notification", async () => {
     const { executeBugAction } = await import("../src/services/bugActionService");
     const id = await openBug();
@@ -290,7 +342,7 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
     expect((await action(id, manager, take)).status).toBe(403);
     const result = await action(id, substitute, take);
     expect(result.status).toBe(200);
-    expect(await result.json()).toMatchObject({ status: "IN_PROGRESS", version: 3, allowedActions: [] });
+    expect(await result.json()).toMatchObject({ status: "IN_PROGRESS", version: 3, allowedActions: ["SUBMIT"] });
     const events = await (await get(`/bugs/${id}/history`, substitute)).json();
     expect(events.at(-1)).toMatchObject({ type: "TAKEN", fromStatus: "PLANNED", toStatus: "IN_PROGRESS" });
   });
@@ -320,7 +372,8 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
   it("commits just one competing HTTP action and exposes only the actions of this stage", async () => {
     const id = await openBug();
     expect(await (await get(`/bugs/${id}`, manager)).json()).toMatchObject({ allowedActions: ["PLAN", "REJECT"] });
-    expect((await action(id, manager, { action: "CLOSE", version: 0 })).status).toBe(400);
+    expect((await action(id, manager, { action: "CLOSE", version: 0 })).status).toBe(403);
+    expect((await action(id, tester, { action: "CLOSE", version: 0 })).status).toBe(409);
     const results = await Promise.all([
       action(id, manager, plan()),
       action(id, tester, { action: "REJECT", version: 0, rejectionReason: "WONT_FIX", planningBasis: "Keep current behavior" }),

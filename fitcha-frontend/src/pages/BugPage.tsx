@@ -134,7 +134,7 @@ function BugDetailsView({ id }: { id: string }) {
 
         <aside className="bug-side">
           {bug.closedAt && bug.status === "CLOSED" && <div className="banner banner-success">Баг закрыт {formatDateTime(bug.closedAt)}</div>}
-          <BugActions key={bug.version} bug={bug} onReload={() => setReload((value) => value + 1)}
+          <BugActions key={bug.version} bug={bug} submissionNote={history.filter((event) => event.type === "SUBMITTED").at(-1)?.details} onReload={() => setReload((value) => value + 1)}
             onChange={(next) => {
               setBug(next);
               setUpdated(true);
@@ -185,6 +185,10 @@ function BugDetailsView({ id }: { id: string }) {
             <dl>
               <dt>Релиз исправления</dt>
               <dd>{bug.fixedIn?.version ?? "—"}</dd>
+              {bug.links.length > 0 && <>
+                <dt>Коммиты / MR</dt>
+                <dd>{bug.links.map((link) => <div key={link.id}><a href={link.url} target="_blank" rel="noreferrer">{link.label}</a></div>)}</dd>
+              </>}
               <dt>Возвратов на доработку</dt>
               <dd>{bug.returnCount}</dd>
             </dl>

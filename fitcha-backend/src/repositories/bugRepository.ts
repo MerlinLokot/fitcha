@@ -2,6 +2,7 @@ import type { EntityManager } from "typeorm";
 import type { BugDraft } from "../domain/bugDraft";
 import type { BugStatus, EventType, Priority } from "../domain/enums";
 import { Bug } from "../models/bug";
+import { CommitLink } from "../models/commitLink";
 import { BugEvent } from "../models/bugEvent";
 import { ProjectMember, ProjectMemberRole } from "../models/projectMember";
 
@@ -31,6 +32,9 @@ export async function updateBugAtVersion(db: EntityManager, bug: Bug) {
   const result = await db.update(Bug, { id, version }, {
     status, assigneeId, deadline, priority, planningBasis, rejectionReason, duplicateOfId,
     version: () => "version + 1",
+    fixedInReleaseId: bug.fixedInReleaseId,
+    closedAt: bug.closedAt,
+    returnCount: bug.returnCount,
     updatedAt: () => "now()",
   });
   return result.affected === 1;
@@ -50,6 +54,10 @@ export async function insertEvent(db: EntityManager, event: {
   details?: string | null;
 }) {
   await db.insert(BugEvent, event);
+}
+
+export function listCommitLinks(db: EntityManager, bugId: number) {
+  return db.find(CommitLink, { where: { bugId }, order: { id: "ASC" } });
 }
 
 export function listEvents(db: EntityManager, bugId: number) {

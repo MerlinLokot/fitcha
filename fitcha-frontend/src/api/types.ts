@@ -52,6 +52,8 @@ export type BugCommand = { version: number } & (
   | { action: "PLAN" | "REPLAN"; assigneeId: string; deadline: string; priority: string; planningBasis: string }
   | { action: "REJECT"; rejectionReason: RejectionReason; duplicateOfId?: string; planningBasis: string }
   | { action: "TAKE" }
+  | { action: "SUBMIT"; links: string[]; releaseId: string; note: string }
+  | { action: "CLOSE" | "RETURN"; note: string }
 );
 
 export type PlanningOptions = { today: string; developers: (UserRef & { activeAssignments: number })[] };
@@ -110,6 +112,7 @@ export type BugDetails = {
   fixedIn: { id: string; version: string } | null;
   rejectionReason: RejectionReason | null;
   duplicateOf: { id: number; key: string } | null;
+  links: { id: number; url: string; type: "COMMIT" | "MERGE_REQUEST"; label: string }[];
   returnCount: number;
   createdAt: string;
   closedAt: string | null;

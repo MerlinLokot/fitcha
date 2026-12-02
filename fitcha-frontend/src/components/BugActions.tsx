@@ -1,17 +1,23 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError } from "../api/client";
-import { getPlanningOptions, runBugAction } from "../api/endpoints";
-import type { BugCommand, BugDetails, PlanningOptions, RejectionReason } from "../api/types";
+import { getPlanningOptions, getProject, runBugAction } from "../api/endpoints";
+import type { BugCommand, BugDetails, PlanningOptions, RejectionReason, Release } from "../api/types";
 import { ACTION_LABEL, formatDate, PRIORITIES, PRIORITY_LABEL, REJECTION_LABEL } from "../labels";
 
-type Props = { bug: BugDetails; onChange: (bug: BugDetails) => void; onReload: () => void };
+type Props = { bug: BugDetails; onChange: (bug: BugDetails) => void; onReload: () => void; submissionNote?: string | null };
 type FormAction = BugCommand["action"];
 
-export function BugActions({ bug, onChange, onReload }: Props) {
+export function BugActions({ bug, onChange, onReload, submissionNote }: Props) {
   const canPlan = bug.allowedActions.includes("PLAN");
   const canReplan = bug.allowedActions.includes("REPLAN");
   const canReject = bug.allowedActions.includes("REJECT");
   const canTake = bug.allowedActions.includes("TAKE");
+  const canSubmit = bug.allowedActions.includes("SUBMIT");
+  const canReview = bug.allowedActions.includes("CLOSE") || bug.allowedActions.includes("RETURN");
+  const [releases, setReleases] = useState<Release[]>();
+  const [releaseError, setReleaseError] = useState("");
+  const [links, setLinks] = useState([""]);
+  const [note, setNote] = useState("");
   const [editing, setEditing] = useState(false);
   const [assigneeId, setAssigneeId] = useState(bug.assignee?.id ?? "");
   const [options, setOptions] = useState<PlanningOptions>();
@@ -34,6 +40,17 @@ export function BugActions({ bug, onChange, onReload }: Props) {
     });
     return () => { active = false; };
   }, [bug.id, showPlan]);
+
+  useEffect(() => {
+    if (!canSubmit) return;
+    let active = true;
+    getProject(bug.project.id).then((project) => {
+      if (active) setReleases(project.releases);
+    }, (error: Error) => {
+      if (active) setReleaseError(error.message);
+    });
+    return () => { active = false; };
+  }, [bug.project.id, canSubmit]);
 
   async function submit(command: BugCommand) {
     setRunning(command.action);
@@ -82,9 +99,53 @@ export function BugActions({ bug, onChange, onReload }: Props) {
     );
   }
 
-  if (!canPlan && !canReplan && !canReject && !canTake) return null;
+  if (!canPlan && !canReplan && !canReject && !canTake && !canSubmit && !canReview) return null;
   return (
     <>
+      {canSubmit && <section className="card section panel-actions">
+        <h3>Передача на проверку</h3>
+        <form className="bug-action-form" onSubmit={(e) => {
+          e.preventDefault();
+          const form = new FormData(e.currentTarget);
+          void submit({
+            action: "SUBMIT", version: bug.version, links: links.map((url) => url.trim()).filter(Boolean),
+            releaseId: String(form.get("releaseId") ?? ""), note,
+          });
+        }}>
+          {message("SUBMIT")}
+          {releaseError && <p className="field-error" role="alert">{releaseError}</p>}
+          {links.map((url, i) => <div className="project-row" key={i}>
+            <label>Ссылка на коммит / MR<input type="url" maxLength={2000} value={url}
+              onChange={(e) => setLinks(links.map((item, index) => index === i ? e.target.value : item))} /></label>
+            {links.length > 1 && <button type="button" className="btn btn-link" aria-label="Убрать ссылку"
+              onClick={() => setLinks(links.filter((_, index) => index !== i))}>Удалить</button>}
+          </div>)}
+          <button type="button" className="btn btn-link" disabled={links.length >= 10} onClick={() => setLinks([...links, ""])}>+ Добавить ссылку</button>
+          <label>Релиз исправления *
+            <select name="releaseId" required defaultValue={bug.fixedIn?.id ?? ""}>
+              <option value="">Выберите релиз</option>
+              {releases?.map((release) => <option key={release.id} value={release.id}>{release.version}</option>)}
+            </select>
+          </label>
+          {releases?.length === 0 && <p className="muted">Попросите менеджера добавить релиз в этом ПО.</p>}
+          <label>Комментарий для тестировщика<textarea maxLength={2000} rows={3} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+          <button className="btn btn-primary btn-block" disabled={!!running || !releases?.length || !links.some((url) => url.trim())}>Передать на проверку</button>
+        </form>
+      </section>}
+      {canReview && <section className="card section panel-actions">
+        <h3>Проверка исправления</h3>
+        <p>Релиз исправления: {bug.fixedIn?.version ?? "—"}</p>
+        {submissionNote && <p className="pre">{submissionNote}</p>}
+        <div className="bug-action-form">
+          {message("CLOSE")}
+          {message("RETURN")}
+          <label>Комментарий / причина возврата<textarea maxLength={2000} rows={3} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+          <div className="form-actions">
+            <button type="button" className="btn btn-primary" disabled={!!running} onClick={() => void submit({ action: "CLOSE", version: bug.version, note })}>Закрыть баг</button>
+            <button type="button" className="btn btn-secondary" disabled={!!running || !note.trim()} onClick={() => void submit({ action: "RETURN", version: bug.version, note })}>Вернуть на доработку</button>
+          </div>
+        </div>
+      </section>}
       {canTake && (
         <section className="card section panel-actions">
           <h3>Ваша задача</h3>

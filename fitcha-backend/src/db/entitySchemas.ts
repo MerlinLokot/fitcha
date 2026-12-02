@@ -4,6 +4,7 @@ import {
 } from "../domain/enums";
 import { LoginAttempt, UserSession } from "../models/auth";
 import { Bug } from "../models/bug";
+import { CommitLink, LINK_TYPES } from "../models/commitLink";
 import { BugEvent } from "../models/bugEvent";
 import { Notification } from "../models/notification";
 import { Project } from "../models/project";
@@ -119,7 +120,25 @@ const BugSchema = new EntitySchema<Bug>({
     assignee: { type: "many-to-one", target: "User", joinColumn: { name: "assignee_id" } },
     foundIn: { type: "many-to-one", target: "Release", joinColumn: { name: "found_in_release_id" } },
     fixedIn: { type: "many-to-one", target: "Release", joinColumn: { name: "fixed_in_release_id" } },
+    commitLinks: { type: "one-to-many", target: "CommitLink", inverseSide: "bug" },
     duplicateOf: { type: "many-to-one", target: "Bug", joinColumn: { name: "duplicate_of_id" } },
+  },
+});
+
+const CommitLinkSchema = new EntitySchema<CommitLink>({
+  target: CommitLink, name: "CommitLink", tableName: "commit_links",
+  columns: {
+    id: numericId,
+    bugId: { name: "bug_id", type: "bigint" },
+    url: { type: "varchar", length: 2000 },
+    type: pgEnum("link_type", LINK_TYPES),
+    label: { type: "varchar", length: 100 },
+    addedById: { name: "added_by", type: "uuid" },
+    addedAt: { name: "added_at", type: "timestamptz", default: () => "now()" },
+  },
+  relations: {
+    bug: { type: "many-to-one", target: "Bug", joinColumn: { name: "bug_id" }, nullable: false },
+    addedBy: { type: "many-to-one", target: "User", joinColumn: { name: "added_by" }, nullable: false },
   },
 });
 
@@ -185,5 +204,5 @@ const LoginAttemptSchema = new EntitySchema<LoginAttempt>({
 
 export const entitySchemas = [
   UserSchema, ProjectSchema, ProjectMemberSchema, ProjectMemberRoleSchema, ReleaseSchema,
-  BugSchema, BugEventSchema, NotificationSchema, UserSessionSchema, LoginAttemptSchema,
+  BugSchema, CommitLinkSchema, BugEventSchema, NotificationSchema, UserSessionSchema, LoginAttemptSchema,
 ];

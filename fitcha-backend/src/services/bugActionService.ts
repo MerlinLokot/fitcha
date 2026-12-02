@@ -21,6 +21,7 @@ export type ExecuteBugCommand = (
   db: EntityManager,
   bug: Bug,
   fields: Record<string, unknown>,
+  actorId: string,
 ) => ActionOutcome | Promise<ActionOutcome>;
 
 const versionConflict = () => new ApiError("INVALID_TRANSITION", "Статус или версия бага изменились. Обновите страницу");
@@ -44,9 +45,9 @@ export async function executeBugAction(
     const bug = await bugs.findBugById(tx, id, true);
     if (!bug || bug.projectId !== project.id) throw notFound("Баг не найден");
     if (bug.version !== version) throw versionConflict();
-    if (action === "TAKE" && !AccessPolicy.canTakeBug(actor, bug.assigneeId)) throw forbidden("Вы не ответственный за этот баг");
+    if ((action === "TAKE" || action === "SUBMIT") && !AccessPolicy.canTakeBug(actor, bug.assigneeId)) throw forbidden("Вы не ответственный за этот баг");
     const previousStatus = bug.status;
-    const result = await bugWorkflow.perform(bug, action, actor, (subject) => stageCommands[action](tx, subject, fields));
+    const result = await bugWorkflow.perform(bug, action, actor, (subject) => stageCommands[action](tx, subject, fields, userId));
     if (!result.ok) throw new ApiError(result.error, result.message);
     const { outcome } = result;
     if (!await bugs.updateBugAtVersion(tx, bug)) throw versionConflict();
@@ -61,6 +62,6 @@ export async function executeBugAction(
     for (const { type, text, recipients } of outcome.notifications ?? []) {
       await notifyRecipients(tx, userId, recipients, { type, text, bugId: id, projectId: bug.projectId });
     }
-    return toDetails((await bugs.findBugById(tx, id))!, actor);
+    return toDetails(tx, (await bugs.findBugById(tx, id))!, actor);
   });
 }

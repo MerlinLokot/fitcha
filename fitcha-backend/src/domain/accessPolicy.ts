@@ -3,7 +3,7 @@ import type { BugAction } from "./enums";
 import type { Project } from "../models/project";
 import type { ProjectMember } from "../models/projectMember";
 
-export type StageBugAction = Extract<BugAction, "PLAN" | "REPLAN" | "REJECT" | "TAKE">;
+export type StageBugAction = Extract<BugAction, "PLAN" | "REPLAN" | "REJECT" | "TAKE" | "SUBMIT" | "CLOSE" | "RETURN">;
 
 export class AccessPolicy {
   static canView(actor: ProjectMember | null, projectId: string): boolean {
@@ -19,9 +19,10 @@ export class AccessPolicy {
   }
 
   static canStartBugAction(actor: ProjectMember, project: Project, action: StageBugAction): boolean {
-    return action === "TAKE"
-      ? actor.projectId === project.id && project.isActive() && actor.hasRole("DEVELOPER")
-      : AccessPolicy.canManage(actor, project);
+    if (actor.projectId !== project.id || !project.isActive()) return false;
+    if (action === "TAKE" || action === "SUBMIT") return actor.hasRole("DEVELOPER");
+    if (action === "CLOSE" || action === "RETURN") return actor.hasRole("TESTER");
+    return actor.hasRole("MANAGER");
   }
 
   static canTakeBug(actor: ProjectMember, assigneeId: string | null): boolean {
@@ -38,7 +39,7 @@ export class AccessPolicy {
       case "TAKE":
         return AccessPolicy.canTakeBug(actor, bug.assigneeId);
       case "SUBMIT":
-        return actor.userId === bug.assigneeId;
+        return AccessPolicy.canTakeBug(actor, bug.assigneeId);
       case "CLOSE":
       case "RETURN":
         return actor.hasRole("TESTER") && actor.userId !== bug.assigneeId;

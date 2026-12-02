@@ -4,6 +4,7 @@ import { createTestSchema, migrateTestSchema, testDatabaseUrl } from "./postgres
 
 const base = ["001_projects_and_members.sql", "002_bugs_and_history.sql", "003_notifications.sql"];
 const auth = "004_auth.sql";
+const later = ["005_commit_links.sql"];
 const sql = (name: string) => readFile(new URL(`../db/migrations/${name}`, import.meta.url), "utf8");
 
 describe.skipIf(!testDatabaseUrl)("SQL migrations", () => {
@@ -11,9 +12,9 @@ describe.skipIf(!testDatabaseUrl)("SQL migrations", () => {
     const { db, close } = await createTestSchema({ migrate: false });
     try {
       const results = await Promise.all([migrateTestSchema(db), migrateTestSchema(db)]);
-      expect(results.flatMap((result) => result.executed)).toEqual([...base, auth]);
+      expect(results.flatMap((result) => result.executed)).toEqual([...base, auth, ...later]);
       expect((await db.query("SELECT name FROM fitcha_schema_migrations ORDER BY name")).rows)
-        .toEqual([...base, auth].map((name) => ({ name })));
+        .toEqual([...base, auth, ...later].map((name) => ({ name })));
     } finally {
       await close();
     }
@@ -37,7 +38,7 @@ describe.skipIf(!testDatabaseUrl)("SQL migrations", () => {
       await expect(migrateTestSchema(db)).rejects.toThrow("--baseline");
       expect(await migrateTestSchema(db, true)).toEqual({
         baselined: withAuth ? [...base, auth] : base,
-        executed: withAuth ? [] : [auth],
+        executed: withAuth ? later : [auth, ...later],
       });
       expect((await db.query("SELECT id, password_hash FROM users")).rows)
         .toEqual([{ id, password_hash: withAuth ? "existing-test-hash" : null }]);
