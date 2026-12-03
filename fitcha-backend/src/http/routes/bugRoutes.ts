@@ -64,6 +64,14 @@ bugRoutes.get("/:id/history", async (req, res) => {
   res.json(await bugService.getHistory(currentUser(req).id, bugId(req.params.id)));
 });
 
+bugRoutes.get("/:id/comments", async (req, res) => {
+  res.json(await bugService.getComments(currentUser(req).id, bugId(req.params.id)));
+});
+
+bugRoutes.post("/:id/comments", async (req, res) => {
+  res.status(201).json(await bugService.addComment(currentUser(req).id, bugId(req.params.id), req.body));
+});
+
 bugRoutes.get("/:id/planning-options", async (req, res) => {
   res.json(await bugService.getPlanningOptions(currentUser(req).id, bugId(req.params.id)));
 });

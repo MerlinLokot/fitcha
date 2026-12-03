@@ -4,6 +4,7 @@ import {
 } from "../domain/enums";
 import { LoginAttempt, UserSession } from "../models/auth";
 import { Bug } from "../models/bug";
+import { Comment } from "../models/comment";
 import { CommitLink, LINK_TYPES } from "../models/commitLink";
 import { BugEvent } from "../models/bugEvent";
 import { Notification } from "../models/notification";
@@ -160,6 +161,22 @@ const BugEventSchema = new EntitySchema<BugEvent>({
   },
 });
 
+const CommentSchema = new EntitySchema<Comment>({
+  target: Comment, name: "Comment", tableName: "bug_comments",
+  columns: {
+    id: numericId,
+    bugId: { name: "bug_id", type: "bigint" },
+    authorId: { name: "author_id", type: "uuid" },
+    text: { type: "text" },
+    createdAt,
+    editedAt: { name: "edited_at", type: "timestamptz", nullable: true },
+  },
+  relations: {
+    author: { type: "many-to-one", target: "User", joinColumn: { name: "author_id" }, nullable: false },
+    bug: { type: "many-to-one", target: "Bug", joinColumn: { name: "bug_id" }, nullable: false },
+  },
+});
+
 const NotificationSchema = new EntitySchema<Notification>({
   target: Notification, name: "Notification", tableName: "notifications",
   columns: {
@@ -204,5 +221,5 @@ const LoginAttemptSchema = new EntitySchema<LoginAttempt>({
 
 export const entitySchemas = [
   UserSchema, ProjectSchema, ProjectMemberSchema, ProjectMemberRoleSchema, ReleaseSchema,
-  BugSchema, CommitLinkSchema, BugEventSchema, NotificationSchema, UserSessionSchema, LoginAttemptSchema,
+  BugSchema, CommitLinkSchema, BugEventSchema, CommentSchema, NotificationSchema, UserSessionSchema, LoginAttemptSchema,
 ];

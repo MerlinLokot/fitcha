@@ -120,6 +120,8 @@ export type BugDetails = {
   allowedActions: BugAction[];
 };
 
+export type BugComment = { id: number; text: string; authorName: string; createdAt: string };
+
 export type BugEvent = {
   id: number;
   type: EventType;

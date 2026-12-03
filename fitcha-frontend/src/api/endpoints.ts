@@ -1,6 +1,7 @@
 import { api } from "./client";
 import type {
   BugDetails,
+  BugComment,
   BugCommand,
   BugEvent,
   BugListItem,
@@ -23,6 +24,9 @@ export const getProject = (id: string) => api<ProjectDetails>(`/projects/${id}`)
 
 export const listBugs = (params: URLSearchParams) => api<Page<BugListItem>>(`/bugs?${params}`);
 export const getBug = (id: string) => api<BugDetails>(`/bugs/${id}`);
+export const getComments = (id: number) => api<BugComment[]>(`/bugs/${id}/comments`);
+export const addComment = (id: number, text: string) =>
+  api<BugComment>(`/bugs/${id}/comments`, { method: "POST", body: { text } });
 export const getBugHistory = (id: string) => api<BugEvent[]>(`/bugs/${id}/history`);
 export const getPlanningOptions = (id: number) => api<PlanningOptions>(`/bugs/${id}/planning-options`);
 export const runBugAction = (id: number, body: BugCommand) => api<BugDetails>(`/bugs/${id}/actions`, { method: "POST", body });

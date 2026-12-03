@@ -3,6 +3,8 @@ import { database } from "../db/database";
 import { AccessPolicy } from "../domain/accessPolicy";
 import { Bug } from "../models/bug";
 import type { ProjectMember } from "../models/projectMember";
+import { bodyFields, text } from "../domain/projectInput";
+import { Comment } from "../models/comment";
 import { validateBugDraft } from "../domain/bugDraft";
 import { bugWorkflow } from "../domain/bugWorkflow";
 import { forbidden, notFound, validationError } from "../http/errors";
@@ -100,6 +102,36 @@ export async function getBug(userId: string, id: number) {
 export async function getHistory(userId: string, id: number) {
   await getVisibleBug(userId, id);
   return (await bugs.listEvents(database.manager, id)).map((event) => event.toView());
+}
+
+export async function getComments(userId: string, id: number) {
+  await getVisibleBug(userId, id);
+  const items = await database.manager.find(Comment, {
+    where: { bugId: id }, relations: { author: true }, order: { createdAt: "ASC", id: "ASC" },
+  });
+  return items.map((item) => item.toView());
+}
+
+export async function addComment(userId: string, id: number, body: unknown) {
+  const commentText = text(bodyFields(body).text);
+  if (!commentText || commentText.length > 2000) throw validationError({ text: "Введите комментарий от 1 до 2000 символов" });
+  return database.transaction(async (db) => {
+    const projectId = await bugs.findBugProjectId(db, id);
+    if (!projectId) throw notFound("Баг не найден");
+    const project = await projects.findProjectById(db, projectId, true);
+    const actor = await projects.findMembership(db, projectId, userId, true);
+    if (!project?.isActive() || !actor) throw forbidden("Комментировать могут участники активного ПО");
+    const bug = await bugs.findBugById(db, id, true);
+    if (!bug || bug.projectId !== projectId) throw notFound("Баг не найден");
+    if (!AccessPolicy.can(actor, "COMMENT", bug)) throw forbidden("Нет прав на комментарий");
+    const comment = db.create(Comment, { bugId: id, authorId: userId, text: commentText });
+    await db.save(comment);
+    comment.author = actor.user;
+    await notifyRecipients(db, userId, [bug.authorId, bug.assigneeId], {
+      projectId, bugId: id, type: "COMMENT_ADDED", text: `${actor.user.fullName} прокомментировал(а) ${bug.getKey()}`,
+    });
+    return comment.toView();
+  });
 }
 
 export async function getPlanningOptions(userId: string, id: number) {

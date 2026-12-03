@@ -4,7 +4,7 @@ import { createTestSchema, migrateTestSchema, testDatabaseUrl } from "./postgres
 
 const base = ["001_projects_and_members.sql", "002_bugs_and_history.sql", "003_notifications.sql"];
 const auth = "004_auth.sql";
-const later = ["005_commit_links.sql"];
+const later = ["005_commit_links.sql", "006_bug_comments.sql"];
 const sql = (name: string) => readFile(new URL(`../db/migrations/${name}`, import.meta.url), "utf8");
 
 describe.skipIf(!testDatabaseUrl)("SQL migrations", () => {

@@ -221,6 +221,29 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
     }
   });
 
+  it("allows comments on a final bug, notifies once and keeps archives read-only", async () => {
+    const id = await openBug();
+    const path = `/bugs/${id}/comments`;
+    expect((await action(id, manager, { action: "REJECT", version: 0, rejectionReason: "WONT_FIX", planningBasis: "Outside the scope" })).status).toBe(200);
+    expect((await post(path, manager, { text: " " })).status).toBe(400);
+    expect((await post(path, outsider, { text: "Forbidden" })).status).toBe(403);
+    const posted = await post(path, manager, { text: "Спасибо за отчёт" });
+    expect(posted.status).toBe(201);
+    expect(await (await get(path, tester)).json()).toMatchObject([{ authorName: "manager", text: "Спасибо за отчёт" }]);
+    expect((await get(path, outsider)).status).toBe(403);
+    expect((await post(path, tester, { text: "Увидел решение" })).status).toBe(201);
+    expect((await app.db.query("SELECT recipient_id FROM notifications WHERE bug_id=$1 AND type='COMMENT_ADDED'", [id])).rows)
+      .toEqual([{ recipient_id: tester.id }]);
+    expect(await (await get(`/bugs/${id}`, tester)).json()).toMatchObject({ status: "REJECTED", version: 1 });
+    await app.db.query("UPDATE projects SET status='ARCHIVED' WHERE id=$1", [project]);
+    try {
+      expect((await get(path, tester)).status).toBe(200);
+      expect((await post(path, manager, { text: "Архив" })).status).toBe(403);
+    } finally {
+      await app.db.query("UPDATE projects SET status='ACTIVE' WHERE id=$1", [project]);
+    }
+  });
+
   it("uses the same expected version for the update, event and notification", async () => {
     const { executeBugAction } = await import("../src/services/bugActionService");
     const id = await openBug();

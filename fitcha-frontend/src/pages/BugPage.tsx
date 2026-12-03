@@ -5,6 +5,7 @@ import { getBug, getBugHistory } from "../api/endpoints";
 import type { BugDetails, BugEvent } from "../api/types";
 import { PriorityLabel, StatusBadge } from "../components/Badges";
 import { Stepper } from "../components/Stepper";
+import { BugDiscussion } from "../components/BugDiscussion";
 import { BugActions } from "../components/BugActions";
 import {
   formatDate,
@@ -110,26 +111,7 @@ function BugDetailsView({ id }: { id: string }) {
             )}
           </div>
 
-          <div className="card">
-            <div className="tabs-line">
-              <span className="current-history">История ({history.length})</span>
-            </div>
-            <div className="section">
-              {historyError && <p className="field-error" role="alert">{historyError}</p>}
-                <ul className="history">
-                  {history.map((e) => (
-                    <li key={e.id}>
-                      <span className="muted small">{formatDateTime(e.createdAt)}</span>
-                      <div>
-                        <b>{e.authorName}</b> {e.summary}
-                        {e.details && <div className="history-details">{e.details}</div>}
-                        {e.toStatus && <StatusBadge status={e.toStatus} />}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-            </div>
-          </div>
+          <BugDiscussion bug={bug} history={history} historyError={historyError} />
         </div>
 
         <aside className="bug-side">

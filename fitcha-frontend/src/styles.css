@@ -777,12 +777,6 @@ textarea:focus {
   border-radius: 12px;
 }
 .bug-reject-dialog::backdrop { background: rgb(17 24 39 / 44%); }
-.current-history {
-  padding: 12px 4px;
-  border-bottom: 2px solid var(--primary);
-  color: var(--primary);
-  font-weight: 600;
-}
 .history-details { white-space: pre-wrap; overflow-wrap: anywhere; }
 .history li .badge { margin-top: 4px; }
 .stepper { overflow-x: auto; }
@@ -825,3 +819,7 @@ dd {
 .project-dialog { width: min(520px, calc(100% - 32px)); padding: 24px; }
 .project-dialog::backdrop { background: #10182866; }
 @media (max-width: 760px) { .projects-layout { grid-template-columns: 1fr; gap: 16px; } }
+
+.bug-comment { margin-bottom: 14px; }
+.bug-comment-form { display: flex; align-items: flex-start; gap: 12px; }
+.bug-comment-form textarea { flex: 1; min-width: 0; }
