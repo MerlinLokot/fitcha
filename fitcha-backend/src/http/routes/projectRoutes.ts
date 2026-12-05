@@ -29,6 +29,11 @@ projectRoutes.patch("/:id", async (req, res) => {
   res.sendStatus(204);
 });
 
+projectRoutes.post("/:id/restore", async (req, res) => {
+  await management.restoreProject(currentUser(req).id, id(req.params.id));
+  res.sendStatus(204);
+});
+
 projectRoutes.post("/:id/archive", async (req, res) => {
   await management.archiveProject(currentUser(req).id, id(req.params.id));
   res.sendStatus(204);

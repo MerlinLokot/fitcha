@@ -12,12 +12,12 @@ import { notifyRecipients } from "../repositories/notificationRepository";
 import { findManagerIds, findMembership } from "../repositories/projectRepository";
 import { User } from "../models/user";
 
-async function manage<T>(userId: string, projectId: string, change: (db: EntityManager, project: Project) => Promise<T>) {
+async function manage<T>(userId: string, projectId: string, change: (db: EntityManager, project: Project) => Promise<T>, restoring = false) {
   return database.transaction(async (db) => {
     const project = await db.findOne(Project, { where: { id: projectId }, lock: { mode: "pessimistic_write" } });
     if (!project) throw notFound("ПО не найдено");
     const actor = await findMembership(db, projectId, userId);
-    if (!actor || !AccessPolicy.canManage(actor, project)) throw forbidden("Управление доступно менеджеру активного ПО");
+    if (!actor || !(restoring ? actor.hasRole("MANAGER") : AccessPolicy.canManage(actor, project))) throw forbidden("Управление доступно менеджеру активного ПО");
     return change(db, project);
   });
 }
@@ -53,6 +53,13 @@ export function archiveProject(userId: string, projectId: string) {
     project.archive();
     await db.update(Project, project.id, { status: project.status });
   });
+}
+
+export function restoreProject(userId: string, projectId: string) {
+  return manage(userId, projectId, async (db, project) => {
+    if (project.isActive()) throw new ApiError("CONFLICT", "ПО уже активно");
+    await db.update(Project, project.id, { status: "ACTIVE" });
+  }, true);
 }
 
 export function addMember(userId: string, projectId: string, body: unknown) {

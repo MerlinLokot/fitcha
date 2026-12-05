@@ -167,6 +167,9 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
     expect((await change("POST", "/archive")).status).toBe(204);
     expect((await change("POST", "/releases", { version: "4.0" })).status).toBe(403);
     expect(await (await get(path, tester)).json()).toMatchObject({ status: "ARCHIVED", canManage: false });
+    expect((await change("POST", "/restore", undefined, tester)).status).toBe(403);
+    expect((await change("POST", "/restore")).status).toBe(204);
+    expect(await (await get(path, manager)).json()).toMatchObject({ status: "ACTIVE", canManage: true });
   });
 
   it("submits a fix, rejects self-review, returns it and closes after resubmission", async () => {

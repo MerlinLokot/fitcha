@@ -152,6 +152,8 @@ function ProjectEditor({ project, busy, mutate, onArchive }: {
   return <>
     <div className="project-heading">
       <h1>{project.name}</h1>
+      {project.status === "ARCHIVED" && project.myRoles.includes("MANAGER") &&
+        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void run("/restore", "POST")}>Восстановить ПО</button>}
       {project.status === "ARCHIVED" && <span className="muted">Архив · только чтение</span>}
       {project.canManage && <button className="btn btn-secondary" disabled={busy} onClick={async () => {
         if (window.confirm("Архивировать ПО? Оно станет доступно только для чтения.") && await run("/archive", "POST")) onArchive();
