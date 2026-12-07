@@ -82,6 +82,17 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
     expect(rows).toEqual([{ recipient_id: manager.id, type: "BUG_CREATED" }]);
   });
 
+  it("delivers one daily reminder per manager and assignee across concurrent runs", async () => {
+    const id = await openBug();
+    expect((await action(id, manager, plan())).status).toBe(200);
+    const { notifyOverdue } = await import("../src/services/deadlineMonitor");
+    await Promise.all([notifyOverdue("2100-01-02"), notifyOverdue("2100-01-02")]);
+    const { rows } = await app.db.query(
+      "SELECT recipient_id FROM notifications WHERE bug_id=$1 AND type='DEADLINE_OVERDUE'", [id],
+    );
+    expect(rows.map(row => row.recipient_id).sort()).toEqual([manager.id, tester.id, developer.id].sort());
+  });
+
   it("enforces the creation role, the draft and the release ownership", async () => {
     expect((await post("/bugs", developer, draft())).status).toBe(403);
     expect((await post("/bugs", tester, draft({ title: "" }))).status).toBe(400);
