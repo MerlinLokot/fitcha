@@ -145,7 +145,7 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
     expect(await (await get("/bugs?awaitingReview=true", tester)).json()).toMatchObject({ items: [], total: 0 });
   });
 
-  it("manages projects, members and releases without losing the last manager", async () => {
+  it("manages projects, members and releases with the creator as the only manager", async () => {
     const created = await post("/projects", manager, { name: "Managed project" });
     expect(created.status).toBe(201);
     const { id } = await created.json();
@@ -157,10 +157,15 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
     expect(await (await get(path, manager)).json()).toMatchObject({ myRoles: ["MANAGER"] });
     expect((await change("PATCH", "", { name: "Renamed project" }, outsider)).status).toBe(403);
     expect((await change("PATCH", "", { name: "Renamed project", repositoryUrl: "https://example.test/repo" })).status).toBe(204);
-    expect((await change("PATCH", `/members/${manager.id}`, { roles: ["TESTER"] })).status).toBe(409);
+    expect((await change("PATCH", `/members/${manager.id}`, { roles: ["TESTER", "DEVELOPER"] })).status).toBe(204);
+    expect(await (await get(path, manager)).json()).toMatchObject({ myRoles: ["MANAGER", "DEVELOPER", "TESTER"] });
+    expect((await change("PATCH", `/members/${manager.id}`, { roles: [] })).status).toBe(204);
+    expect(await (await get(path, manager)).json()).toMatchObject({ myRoles: ["MANAGER"] });
     expect((await change("DELETE", `/members/${manager.id}`)).status).toBe(409);
+    expect((await change("POST", "/members", { email: "tester@example.test", roles: ["MANAGER"] })).status).toBe(400);
     expect((await change("POST", "/members", { email: "tester@example.test", roles: ["TESTER"] })).status).toBe(204);
-    expect((await change("POST", "/members", { email: "tester@example.test", roles: ["MANAGER"] })).status).toBe(409);
+    expect((await change("PATCH", `/members/${tester.id}`, { roles: ["MANAGER", "TESTER"] })).status).toBe(400);
+    expect(await (await get(path, tester)).json()).toMatchObject({ myRoles: ["TESTER"], canManage: false });
     expect(await (await get("/notifications", tester)).json()).toMatchObject({
       items: expect.arrayContaining([expect.objectContaining({ projectId: id })]),
     });

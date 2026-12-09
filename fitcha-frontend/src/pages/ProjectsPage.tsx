@@ -5,7 +5,7 @@ import type { ProjectDetails, Release, Role } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { ROLE_LABEL } from "../labels";
 
-const roles: Role[] = ["MANAGER", "DEVELOPER", "TESTER"];
+const roles: Role[] = ["DEVELOPER", "TESTER"];
 const emptyProject = { name: "", description: "", repositoryUrl: "" };
 
 function RoleFields({ selected, onChange, disabled }: {
@@ -102,7 +102,7 @@ export function ProjectsPage() {
       <div className="project-heading"><h2>ПО</h2><button className="btn btn-secondary" onClick={() => {
         setNewProject(emptyProject); setCreateError(""); dialog.current?.showModal();
       }}>+ Новое ПО</button></div>
-      <label><input type="checkbox" checked={includeArchived} onChange={(e) => {
+      <label className="check"><input type="checkbox" checked={includeArchived} onChange={(e) => {
         setIncludeArchived(e.target.checked);
         if (!e.target.checked && project?.status === "ARCHIVED") setParams({});
       }} /> Показать архивные</label>
@@ -145,7 +145,6 @@ function ProjectEditor({ project, busy, mutate, onArchive }: {
   const [newRoles, setNewRoles] = useState<Role[]>(["TESTER"]);
   const [release, setRelease] = useState({ version: "", plannedDate: "", status: "PLANNED" as Release["status"] });
   const locked = !project.canManage || busy;
-  const managerCount = project.members.filter((member) => member.roles.includes("MANAGER")).length;
   const run = (suffix: string, method: "POST" | "PATCH" | "DELETE", body?: Record<string, unknown>) =>
     mutate(() => changeProject(project.id + suffix, method, body));
 
@@ -167,11 +166,13 @@ function ProjectEditor({ project, busy, mutate, onArchive }: {
     <section className="card section project-section">
       <h2>Участники и роли</h2>
       {project.members.map((member) => <div className="project-row" key={member.userId}>
-        <span><strong>{member.fullName}</strong><br /><span className="muted">{member.email}</span></span>
-        <RoleFields selected={member.roles} disabled={locked} onChange={(next) => {
+        <span><strong>{member.fullName}</strong><br /><span className="muted">{member.email}</span>
+          {member.roles.includes("MANAGER") && <><br /><span className="muted">{ROLE_LABEL.MANAGER}</span></>}
+        </span>
+        <RoleFields selected={member.roles.filter((role) => role !== "MANAGER")} disabled={locked} onChange={(next) => {
           void run(`/members/${member.userId}`, "PATCH", { roles: next });
         }} />
-        {project.canManage && <button className="btn btn-secondary" disabled={busy || (managerCount === 1 && member.roles.includes("MANAGER"))}
+        {project.canManage && !member.roles.includes("MANAGER") && <button className="btn btn-secondary" disabled={busy}
           onClick={() => void run(`/members/${member.userId}`, "DELETE")}>Удалить</button>}
       </div>)}
       {project.canManage && <form className="project-row" onSubmit={(e) => { e.preventDefault(); void run("/members", "POST", { email, roles: newRoles }); }}>

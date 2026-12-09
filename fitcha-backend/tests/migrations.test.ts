@@ -4,7 +4,7 @@ import { createTestSchema, migrateTestSchema, testDatabaseUrl } from "./postgres
 
 const base = ["001_projects_and_members.sql", "002_bugs_and_history.sql", "003_notifications.sql"];
 const auth = "004_auth.sql";
-const later = ["005_commit_links.sql", "006_bug_comments.sql", "007_deadline_notifications.sql", "008_bug_attachments.sql"];
+const later = ["005_commit_links.sql", "006_bug_comments.sql", "007_deadline_notifications.sql", "008_bug_attachments.sql", "009_single_project_manager.sql"];
 const sql = (name: string) => readFile(new URL(`../db/migrations/${name}`, import.meta.url), "utf8");
 
 describe.skipIf(!testDatabaseUrl)("SQL migrations", () => {
@@ -43,6 +43,40 @@ describe.skipIf(!testDatabaseUrl)("SQL migrations", () => {
       expect((await db.query("SELECT id, password_hash FROM users")).rows)
         .toEqual([{ id, password_hash: withAuth ? "existing-test-hash" : null }]);
       expect(await migrateTestSchema(db)).toEqual({ baselined: [], executed: [] });
+    } finally {
+      await close();
+    }
+  });
+
+  it("restores the original manager and preserves the other project roles", async () => {
+    const { db, close } = await createTestSchema({ migrate: false });
+    try {
+      for (const name of base) await db.query(await sql(name));
+      await db.query(`
+        INSERT INTO projects (name, created_at) VALUES ('Existing project', '2026-01-01');
+        INSERT INTO users (full_name, email) VALUES
+          ('Creator', 'creator@example.test'), ('Second manager', 'second@example.test'), ('Third manager', 'third@example.test');
+        INSERT INTO project_members (project_id, user_id, added_at)
+        SELECT p.id, u.id, CASE WHEN email = 'creator@example.test' THEN p.created_at ELSE p.created_at + interval '1 day' END
+        FROM projects p CROSS JOIN users u;
+        INSERT INTO project_member_roles (member_id, role)
+        SELECT m.id, role::role
+        FROM project_members m JOIN users u ON u.id = m.user_id
+        CROSS JOIN (VALUES ('creator@example.test', 'TESTER'), ('second@example.test', 'MANAGER'),
+          ('second@example.test', 'DEVELOPER'), ('third@example.test', 'MANAGER')) r(email, role)
+        WHERE u.email = r.email;
+      `);
+      await migrateTestSchema(db, true);
+      expect((await db.query(`
+        SELECT u.email, r.role FROM project_members m
+        JOIN users u ON u.id = m.user_id JOIN project_member_roles r ON r.member_id = m.id
+        ORDER BY u.email, r.role
+      `)).rows).toEqual([
+        { email: "creator@example.test", role: "MANAGER" },
+        { email: "creator@example.test", role: "TESTER" },
+        { email: "second@example.test", role: "DEVELOPER" },
+      ]);
+      expect((await db.query("SELECT count(*)::int AS count FROM project_members")).rows).toEqual([{ count: 2 }]);
     } finally {
       await close();
     }

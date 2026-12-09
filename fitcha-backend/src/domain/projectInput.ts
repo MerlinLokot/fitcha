@@ -34,10 +34,10 @@ export function projectInput(body: unknown) {
 export function memberInput(body: unknown) {
   const input = bodyFields(body);
   const email = normalizeEmail(input.email);
-  const roles = Array.isArray(input.roles) ? input.roles : [];
+  const roles = Array.isArray(input.roles) ? input.roles : null;
   return {
     email,
-    roles: roles.length && roles.every((role) => ROLES.includes(role)) ? [...new Set<Role>(roles)] : [],
+    roles: roles?.every((role) => ROLES.includes(role)) ? [...new Set<Role>(roles)] : null,
   };
 }
 

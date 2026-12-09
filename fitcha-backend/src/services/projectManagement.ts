@@ -1,4 +1,4 @@
-import type { EntityManager } from "typeorm";
+import { Not, type EntityManager } from "typeorm";
 import { database } from "../db/database.js";
 import { AccessPolicy } from "../domain/accessPolicy.js";
 import type { Role } from "../domain/enums.js";
@@ -9,7 +9,7 @@ import { Project } from "../models/project.js";
 import { ProjectMember, ProjectMemberRole } from "../models/projectMember.js";
 import { Release, RELEASE_STATUSES, type ReleaseStatus } from "../models/release.js";
 import { notifyRecipients } from "../repositories/notificationRepository.js";
-import { findManagerIds, findMembership } from "../repositories/projectRepository.js";
+import { findMembership } from "../repositories/projectRepository.js";
 import { User } from "../models/user.js";
 
 async function manage<T>(userId: string, projectId: string, change: (db: EntityManager, project: Project) => Promise<T>, restoring = false) {
@@ -66,7 +66,8 @@ export function addMember(userId: string, projectId: string, body: unknown) {
   return manage(userId, projectId, async (db, project) => {
     const { email, roles } = memberInput(body);
     if (!email) throw validationError({ email: "Укажите корректный email" });
-    if (!roles.length) throw validationError({ roles: "Выберите хотя бы одну роль" });
+    if (!roles?.length) throw validationError({ roles: "Выберите хотя бы одну роль" });
+    if (roles.includes("MANAGER")) throw validationError({ roles: "Менеджером может быть только создатель ПО" });
     const target = await db.findOneBy(User, { email });
     if (!target) throw notFound("Пользователь не найден");
     if (await db.existsBy(ProjectMember, { projectId, userId: target.id })) throw new ApiError("CONFLICT", "Уже в составе ПО");
@@ -79,17 +80,23 @@ export function changeMember(userId: string, projectId: string, targetId: string
   return manage(userId, projectId, async (db) => {
     const member = await findMembership(db, projectId, targetId);
     if (!member) throw notFound("Участник не найден");
-    const removing = body === undefined;
-    const { roles } = memberInput(body);
-    if (!removing && !roles.length) throw validationError({ roles: "Выберите хотя бы одну роль" });
-    if (member.hasRole("MANAGER") && !roles.includes("MANAGER") && (await findManagerIds(db, projectId)).length === 1) {
-      throw new ApiError("CONFLICT", "В ПО должен остаться хотя бы один менеджер");
-    }
-    if (removing) {
+    const isManager = member.hasRole("MANAGER");
+    if (body === undefined) {
+      if (isManager) throw new ApiError("CONFLICT", "Менеджера нельзя удалить из ПО");
       await db.delete(ProjectMember, member.id);
-    } else {
-      await db.delete(ProjectMemberRole, { memberId: member.id });
-      await db.insert(ProjectMemberRole, roles.map((role) => ({ memberId: member.id, role })));
+      return;
+    }
+
+    const { roles } = memberInput(body);
+    if (!roles || (!isManager && !roles.length)) throw validationError({ roles: "Выберите роли участника" });
+    if (!isManager && roles.includes("MANAGER")) {
+      throw validationError({ roles: "Менеджером может быть только создатель ПО" });
+    }
+
+    const additionalRoles = roles.filter((role) => role !== "MANAGER");
+    await db.delete(ProjectMemberRole, { memberId: member.id, role: Not("MANAGER") });
+    if (additionalRoles.length) {
+      await db.insert(ProjectMemberRole, additionalRoles.map((role) => ({ memberId: member.id, role })));
     }
   });
 }
