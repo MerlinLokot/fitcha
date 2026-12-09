@@ -31,29 +31,34 @@ export const BUG_ACTIONS = [
 ] as const;
 export type BugAction = (typeof BUG_ACTIONS)[number];
 
-export type EventType =
-  | "CREATED"
-  | "PLANNED"
-  | "REPLANNED"
-  | "REJECTED"
-  | "TAKEN"
-  | "SUBMITTED"
-  | "RETURNED"
-  | "CLOSED"
-  | "COMMENTED"
-  | "ATTACHMENT_ADDED";
+export const EVENT_TYPES = [
+  "CREATED",
+  "PLANNED",
+  "REPLANNED",
+  "REJECTED",
+  "TAKEN",
+  "SUBMITTED",
+  "RETURNED",
+  "CLOSED",
+  "COMMENTED",
+  "ATTACHMENT_ADDED",
+] as const;
+export type EventType = (typeof EVENT_TYPES)[number];
 
-export type RejectionReason = "DUPLICATE" | "CANNOT_REPRODUCE" | "NOT_A_BUG" | "WONT_FIX";
+export const REJECTION_REASONS = ["DUPLICATE", "CANNOT_REPRODUCE", "NOT_A_BUG", "WONT_FIX"] as const;
+export type RejectionReason = (typeof REJECTION_REASONS)[number];
 
-export type NotificationType =
-  | "BUG_CREATED"
-  | "BUG_ASSIGNED"
-  | "BUG_UNASSIGNED"
-  | "PLAN_CHANGED"
-  | "BUG_REJECTED"
-  | "BUG_SUBMITTED"
-  | "BUG_RETURNED"
-  | "BUG_CLOSED"
-  | "DEADLINE_OVERDUE"
-  | "COMMENT_ADDED"
-  | "MEMBER_ADDED";
+export const NOTIFICATION_TYPES = [
+  "BUG_CREATED",
+  "BUG_ASSIGNED",
+  "BUG_UNASSIGNED",
+  "PLAN_CHANGED",
+  "BUG_REJECTED",
+  "BUG_SUBMITTED",
+  "BUG_RETURNED",
+  "BUG_CLOSED",
+  "DEADLINE_OVERDUE",
+  "COMMENT_ADDED",
+  "MEMBER_ADDED",
+] as const;
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];

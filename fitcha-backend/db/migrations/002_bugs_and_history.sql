@@ -1,6 +1,3 @@
-CREATE TYPE role              AS ENUM ('MANAGER', 'DEVELOPER', 'TESTER');
-CREATE TYPE project_status    AS ENUM ('ACTIVE', 'ARCHIVED');
-CREATE TYPE release_status    AS ENUM ('PLANNED', 'RELEASED');
 CREATE TYPE priority          AS ENUM ('CRITICAL', 'HIGH', 'MEDIUM', 'LOW');
 CREATE TYPE bug_status        AS ENUM ('NEW', 'PLANNED', 'IN_PROGRESS', 'IN_REVIEW',
                                        'RETURNED', 'CLOSED', 'REJECTED');
@@ -8,49 +5,6 @@ CREATE TYPE rejection_reason  AS ENUM ('DUPLICATE', 'CANNOT_REPRODUCE', 'NOT_A_B
 CREATE TYPE event_type        AS ENUM ('CREATED', 'PLANNED', 'REPLANNED', 'REJECTED', 'TAKEN',
                                        'SUBMITTED', 'RETURNED', 'CLOSED', 'COMMENTED',
                                        'ATTACHMENT_ADDED');
-CREATE TYPE notification_type AS ENUM ('BUG_CREATED', 'BUG_ASSIGNED', 'BUG_UNASSIGNED',
-                                       'PLAN_CHANGED', 'BUG_REJECTED', 'BUG_SUBMITTED',
-                                       'BUG_RETURNED', 'BUG_CLOSED', 'DEADLINE_OVERDUE',
-                                       'COMMENT_ADDED', 'MEMBER_ADDED');
-
-CREATE TABLE users (
-  id          uuid         PRIMARY KEY DEFAULT gen_random_uuid(),
-  full_name   varchar(100) NOT NULL CHECK (char_length(full_name) BETWEEN 2 AND 100),
-  email       varchar(254) NOT NULL UNIQUE CHECK (email = lower(email)),
-  created_at  timestamptz  NOT NULL DEFAULT now()
-);
-
-CREATE TABLE projects (
-  id              uuid           PRIMARY KEY DEFAULT gen_random_uuid(),
-  name            varchar(100)   NOT NULL CHECK (char_length(name) BETWEEN 2 AND 100),
-  description     text           CHECK (char_length(description) <= 1000),
-  repository_url  varchar(500)   CHECK (repository_url ~ '^https?://'),
-  status          project_status NOT NULL DEFAULT 'ACTIVE',
-  created_at      timestamptz    NOT NULL DEFAULT now()
-);
-
-CREATE TABLE project_members (
-  id          uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
-  project_id  uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-  user_id     uuid        NOT NULL REFERENCES users(id),
-  added_at    timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (project_id, user_id)
-);
-
-CREATE TABLE project_member_roles (
-  member_id  uuid NOT NULL REFERENCES project_members(id) ON DELETE CASCADE,
-  role       role NOT NULL,
-  PRIMARY KEY (member_id, role)
-);
-
-CREATE TABLE releases (
-  id            uuid           PRIMARY KEY DEFAULT gen_random_uuid(),
-  project_id    uuid           NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-  version       varchar(20)    NOT NULL CHECK (char_length(version) BETWEEN 1 AND 20),
-  planned_date  date,
-  status        release_status NOT NULL DEFAULT 'PLANNED',
-  UNIQUE (project_id, version)
-);
 
 CREATE TABLE bugs (
   id                   bigserial    PRIMARY KEY,
@@ -93,24 +47,12 @@ CREATE TABLE bug_events (
   author_id    uuid        NOT NULL REFERENCES users(id),
   type         event_type  NOT NULL,
   from_status  bug_status,
-  to_status    bug_status,
+  to_status     bug_status,
   details      text,
   created_at   timestamptz NOT NULL DEFAULT now()
-);
-
-CREATE TABLE notifications (
-  id            bigserial         PRIMARY KEY,
-  recipient_id  uuid              NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  type          notification_type NOT NULL,
-  text          varchar(500)      NOT NULL,
-  bug_id        bigint            REFERENCES bugs(id) ON DELETE CASCADE,
-  project_id    uuid              REFERENCES projects(id) ON DELETE CASCADE,
-  read          boolean           NOT NULL DEFAULT false,
-  created_at    timestamptz       NOT NULL DEFAULT now()
 );
 
 CREATE INDEX bugs_project_status_idx        ON bugs (project_id, status);
 CREATE INDEX bugs_assignee_idx              ON bugs (assignee_id);
 CREATE INDEX bugs_deadline_idx              ON bugs (deadline);
 CREATE INDEX bug_events_bug_created_idx     ON bug_events (bug_id, created_at);
-CREATE INDEX notifications_recipient_idx    ON notifications (recipient_id, read, created_at);

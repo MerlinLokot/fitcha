@@ -1,12 +1,28 @@
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { initials } from "../labels";
+import { NotificationMenu } from "./NotificationMenu";
 
 export function Layout() {
   const { me, logout } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
+  const [logoutError, setLogoutError] = useState("");
+  const [leaving, setLeaving] = useState(false);
   if (!me) return null;
+
+  async function exit() {
+    setLeaving(true);
+    setLogoutError("");
+    try {
+      await logout();
+      navigate("/login", { replace: true });
+    } catch (error) {
+      setLogoutError(error instanceof Error ? error.message : "Не удалось выйти");
+    } finally {
+      setLeaving(false);
+    }
+  }
 
   return (
     <>
@@ -18,6 +34,7 @@ export function Layout() {
           <NavLink to="/bugs" end={false}>
             Баги
           </NavLink>
+          <NavLink to="/projects">ПО и релизы</NavLink>
         </nav>
         <div className="topbar-right">
           {me.canCreateBugs && (
@@ -25,24 +42,20 @@ export function Layout() {
               + Новый баг
             </Link>
           )}
-          <span className="topbar-notif">
-            Уведомления {me.unreadNotifications > 0 && <b className="count">{me.unreadNotifications}</b>}
-          </span>
+          <NotificationMenu key={me.user.id} initialUnread={me.unreadNotifications} />
           <span className="avatar">{initials(me.user.fullName)}</span>
           <span className="user-name">{me.user.fullName}</span>
           <button
             className="btn btn-link"
-            title="Войти другим пользователем и вернуться на эту же страницу"
-            onClick={() => {
-              navigate("/login", { state: { from: location.pathname + location.search } });
-              logout();
-            }}
+            onClick={exit}
+            disabled={leaving}
           >
-            Сменить
+            Выйти
           </button>
         </div>
       </header>
       <main className="content">
+        {logoutError && <div className="banner banner-error" role="alert">{logoutError}</div>}
         <Outlet />
       </main>
     </>

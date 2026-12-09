@@ -1,21 +1,26 @@
 import type { NextFunction, Request, Response } from "express";
+import { QueryFailedError } from "typeorm";
 import type { FieldErrors } from "../domain/bugDraft";
 
 export type ErrorCode =
   | "VALIDATION_ERROR"
   | "UNAUTHORIZED"
+  | "LOGIN_BLOCKED"
   | "FORBIDDEN"
   | "NOT_FOUND"
   | "INVALID_TRANSITION"
-  | "INTERNAL_ERROR";
+  | "INTERNAL_ERROR"
+  | "CONFLICT";
 
 const STATUS: Record<ErrorCode, number> = {
   VALIDATION_ERROR: 400,
   UNAUTHORIZED: 401,
+  LOGIN_BLOCKED: 429,
   FORBIDDEN: 403,
   NOT_FOUND: 404,
   INVALID_TRANSITION: 409,
   INTERNAL_ERROR: 500,
+  CONFLICT: 409,
 };
 
 export class ApiError extends Error {
@@ -51,10 +56,20 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     res.status(err.status).json({ code: err.code, message: err.message, fields: err.fields });
     return;
   }
+  if (err instanceof Error && "type" in err && err.type === "entity.too.large") {
+    res.status(413).json({ code: "VALIDATION_ERROR", message: "Превышен допустимый размер запроса" });
+    return;
+  }
   if (err instanceof SyntaxError && "body" in err) {
     res.status(400).json({ code: "VALIDATION_ERROR", message: "Некорректный JSON в теле запроса" });
     return;
   }
-  console.error(err);
+  if (err instanceof QueryFailedError) {
+    // TypeORM's error includes SQL parameters, including password and session hashes.
+    const { code, constraint } = err.driverError as { code?: string; constraint?: string };
+    console.error("Ошибка запроса PostgreSQL", { code, constraint });
+  } else {
+    console.error(err);
+  }
   res.status(500).json({ code: "INTERNAL_ERROR", message: "Что-то пошло не так, попробуйте ещё раз" });
 }

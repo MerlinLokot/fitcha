@@ -1,21 +1,38 @@
-import type { Db } from "../db/pool";
+import type { EntityManager } from "typeorm";
 import type { NotificationType } from "../domain/enums";
+import { Notification } from "../models/notification";
 
-export async function insertNotification(
-  db: Db,
-  n: { recipientId: string; type: NotificationType; text: string; bugId?: number; projectId?: string },
-) {
-  await db.query(
-    `INSERT INTO notifications (recipient_id, type, text, bug_id, project_id)
-     VALUES ($1, $2, $3, $4, $5)`,
-    [n.recipientId, n.type, n.text, n.bugId ?? null, n.projectId ?? null],
-  );
+export function recentNotifications(db: EntityManager, recipientId: string) {
+  return db.find(Notification, {
+    where: { recipientId },
+    order: { createdAt: "DESC", id: "DESC" },
+    take: 20,
+  });
 }
 
-export async function countUnread(db: Db, userId: string): Promise<number> {
-  const { rows } = await db.query<{ n: number }>(
-    `SELECT count(*)::int AS n FROM notifications WHERE recipient_id = $1 AND NOT read`,
-    [userId],
-  );
-  return rows[0].n;
+export function findNotificationForUpdate(db: EntityManager, recipientId: string, id: number) {
+  return db.findOne(Notification, { where: { recipientId, id }, lock: { mode: "pessimistic_write" } });
+}
+
+export async function saveNotificationReadState(db: EntityManager, notification: Notification) {
+  const { id, recipientId, read } = notification;
+  await db.update(Notification, { id, recipientId }, { read });
+}
+
+export async function markAllNotificationsRead(db: EntityManager, recipientId: string) {
+  await db.update(Notification, { recipientId }, { read: true });
+}
+
+export async function notifyRecipients(
+  db: EntityManager,
+  actorId: string,
+  recipientIds: readonly (string | null)[],
+  notification: { type: NotificationType; text: string; bugId?: number; projectId: string },
+) {
+  const recipients = [...new Set(recipientIds)].filter((id): id is string => id !== null && id !== actorId);
+  if (recipients.length) await db.insert(Notification, recipients.map((recipientId) => ({ ...notification, recipientId })));
+}
+
+export function countUnread(db: EntityManager, recipientId: string) {
+  return db.countBy(Notification, { recipientId, read: false });
 }

@@ -1,4 +1,4 @@
-import type { BugAction, BugStatus, EventType, Priority, RejectionReason, Role } from "./api/types";
+import type { BugAction, BugStatus, Priority, RejectionReason, Role } from "./api/types";
 
 export const STATUS_LABEL: Record<BugStatus, string> = {
   NEW: "Новый",
@@ -35,19 +35,6 @@ export const ACTION_LABEL: Record<BugAction, string> = {
   RETURN: "Вернуть на доработку",
   COMMENT: "Комментировать",
   ADD_ATTACHMENT: "Добавить файл",
-};
-
-export const EVENT_LABEL: Record<EventType, string> = {
-  CREATED: "создал(а) баг",
-  PLANNED: "запланировал(а) исправление",
-  REPLANNED: "перепланировал(а)",
-  REJECTED: "отклонил(а) баг",
-  TAKEN: "взял(а) в работу",
-  SUBMITTED: "передал(а) на проверку",
-  RETURNED: "вернул(а) на доработку",
-  CLOSED: "закрыл(а) баг",
-  COMMENTED: "прокомментировал(а)",
-  ATTACHMENT_ADDED: "добавил(а) файл",
 };
 
 export const REJECTION_LABEL: Record<RejectionReason, string> = {

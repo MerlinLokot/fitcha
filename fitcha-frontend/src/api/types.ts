@@ -46,6 +46,19 @@ export type Me = {
   unreadNotifications: number;
 };
 
+export type Registration = { fullName: string; email: string; password: string; confirmPassword: string };
+
+export type BugCommand = { version: number } & (
+  | { action: "PLAN" | "REPLAN"; assigneeId: string; deadline: string; priority: string; planningBasis: string }
+  | { action: "REJECT"; rejectionReason: RejectionReason; duplicateOfId?: string; planningBasis: string }
+  | { action: "TAKE" }
+  | { action: "SUBMIT"; links: string[]; releaseId: string; note: string }
+  | { action: "CLOSE" | "RETURN"; note: string }
+);
+
+export type PlanningOptions = { today: string; developers: (UserRef & { activeAssignments: number })[] };
+export type NotificationEntry = { id: number; text: string; read: boolean; bugId: number | null; projectId: string | null; createdAt: string };
+
 export type Release = { id: string; version: string; plannedDate: string | null; status: "PLANNED" | "RELEASED" };
 
 export type ProjectDetails = {
@@ -55,7 +68,9 @@ export type ProjectDetails = {
   status: ProjectStatus;
   myRoles: Role[];
   canCreateBugs: boolean;
-  members: { userId: string; fullName: string; roles: Role[] }[];
+  canManage: boolean;
+  repositoryUrl: string | null;
+  members: { userId: string; fullName: string; email: string; roles: Role[] }[];
   releases: Release[];
 };
 
@@ -97,16 +112,22 @@ export type BugDetails = {
   fixedIn: { id: string; version: string } | null;
   rejectionReason: RejectionReason | null;
   duplicateOf: { id: number; key: string } | null;
+  links: { id: number; url: string; type: "COMMIT" | "MERGE_REQUEST"; label: string }[];
   returnCount: number;
   createdAt: string;
   closedAt: string | null;
   myRoles: Role[];
+  canAttach: boolean;
+  attachments: { id: number; name: string; size: number }[];
   allowedActions: BugAction[];
 };
+
+export type BugComment = { id: number; text: string; authorName: string; createdAt: string };
 
 export type BugEvent = {
   id: number;
   type: EventType;
+  summary: string;
   fromStatus: BugStatus | null;
   toStatus: BugStatus | null;
   details: string | null;

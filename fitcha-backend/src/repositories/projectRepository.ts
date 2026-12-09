@@ -1,101 +1,77 @@
-import type { Db } from "../db/pool";
-import type { ProjectStatus, Role } from "../domain/enums";
+import type { EntityManager } from "typeorm";
+import { Bug } from "../models/bug";
+import { Project } from "../models/project";
+import { ProjectMember } from "../models/projectMember";
+import { Release } from "../models/release";
 
-export type ProjectRow = {
-  id: string;
-  name: string;
-  description: string | null;
-  repositoryUrl: string | null;
-  status: ProjectStatus;
-  createdAt: string;
-};
-
-export async function findRoles(db: Db, projectId: string, userId: string): Promise<Role[]> {
-  const { rows } = await db.query<{ role: Role }>(
-    `SELECT r.role
-     FROM project_members m
-     JOIN project_member_roles r ON r.member_id = m.id
-     WHERE m.project_id = $1 AND m.user_id = $2
-     ORDER BY r.role`,
-    [projectId, userId],
-  );
-  return rows.map((r) => r.role);
+export function findMembership(db: EntityManager, projectId: string, userId: string, lock = false) {
+  const query = db.createQueryBuilder(ProjectMember, "member")
+    .innerJoinAndSelect("member.roleAssignments", "assignment")
+    .innerJoinAndSelect("member.user", "account")
+    .where("member.projectId = :projectId AND member.userId = :userId", { projectId, userId })
+    .orderBy("assignment.role", "ASC");
+  if (lock) query.setLock("pessimistic_read", undefined, ["member", "assignment"]);
+  return query.getOne();
 }
 
-export async function findProjectById(db: Db, id: string): Promise<ProjectRow | null> {
-  const { rows } = await db.query<ProjectRow>(
-    `SELECT id, name, description, repository_url AS "repositoryUrl", status, created_at AS "createdAt"
-     FROM projects WHERE id = $1`,
-    [id],
-  );
-  return rows[0] ?? null;
+export function findProjectById(db: EntityManager, id: string, lock = false) {
+  return db.findOne(Project, { where: { id }, lock: lock ? { mode: "pessimistic_read" } : undefined });
 }
 
-export async function listProjectsForUser(db: Db, userId: string, includeArchived: boolean) {
-  const { rows } = await db.query<{
-    id: string;
-    name: string;
-    status: ProjectStatus;
-    myRoles: Role[];
-    openBugs: number;
-  }>(
-    `SELECT p.id, p.name, p.status,
-            (SELECT array_agg(r.role::text ORDER BY r.role) FROM project_member_roles r WHERE r.member_id = m.id) AS "myRoles",
-            (SELECT count(*)::int FROM bugs b
-              WHERE b.project_id = p.id AND b.status NOT IN ('CLOSED', 'REJECTED')) AS "openBugs"
-     FROM projects p
-     JOIN project_members m ON m.project_id = p.id AND m.user_id = $1
-     WHERE $2::boolean OR p.status = 'ACTIVE'
-     ORDER BY p.name`,
-    [userId, includeArchived],
-  );
-  return rows;
+export async function listProjectsForUser(db: EntityManager, userId: string, includeArchived: boolean) {
+  const query = db.createQueryBuilder(ProjectMember, "member")
+    .innerJoinAndSelect("member.project", "project")
+    .leftJoinAndSelect("member.roleAssignments", "assignment")
+    .where("member.userId = :userId", { userId });
+  if (!includeArchived) query.andWhere("project.status = 'ACTIVE'");
+
+  const { entities, raw } = await query
+    .addSelect((subquery) => subquery.select("count(*)::int").from(Bug, "bug")
+      .where("bug.projectId = project.id AND bug.status NOT IN ('CLOSED', 'REJECTED')"), "openBugs")
+    .orderBy("project.name", "ASC")
+    .addOrderBy("assignment.role", "ASC")
+    .getRawAndEntities<{ member_id: string; openBugs: number }>();
+  const counts = new Map(raw.map((row) => [row.member_id, row.openBugs]));
+  return entities.map((member) => ({ member, openBugs: counts.get(member.id) ?? 0 }));
 }
 
-export async function listReleases(db: Db, projectId: string) {
-  const { rows } = await db.query<{
-    id: string;
-    version: string;
-    plannedDate: string | null;
-    status: "PLANNED" | "RELEASED";
-  }>(
-    `SELECT id, version, planned_date AS "plannedDate", status
-     FROM releases WHERE project_id = $1 ORDER BY version`,
-    [projectId],
-  );
-  return rows;
+export function listReleases(db: EntityManager, projectId: string) {
+  return db.find(Release, { where: { projectId }, order: { version: "ASC" } });
 }
 
-export async function listMembers(db: Db, projectId: string) {
-  const { rows } = await db.query<{ userId: string; fullName: string; roles: Role[] }>(
-    `SELECT u.id AS "userId", u.full_name AS "fullName",
-            array_agg(r.role::text ORDER BY r.role) AS roles
-     FROM project_members m
-     JOIN users u ON u.id = m.user_id
-     JOIN project_member_roles r ON r.member_id = m.id
-     WHERE m.project_id = $1
-     GROUP BY u.id
-     ORDER BY u.full_name`,
-    [projectId],
-  );
-  return rows;
+export async function listMembers(db: EntityManager, projectId: string) {
+  const members = await db.createQueryBuilder(ProjectMember, "member")
+    .innerJoinAndSelect("member.user", "account")
+    .innerJoinAndSelect("member.roleAssignments", "assignment")
+    .where("member.projectId = :projectId", { projectId })
+    .orderBy("account.fullName", "ASC").addOrderBy("assignment.role", "ASC")
+    .getMany();
+  return members.map((member) => ({
+    userId: member.userId, fullName: member.user.fullName, email: member.user.email, roles: member.roles,
+  }));
 }
 
-export async function findManagerIds(db: Db, projectId: string): Promise<string[]> {
-  const { rows } = await db.query<{ userId: string }>(
-    `SELECT m.user_id AS "userId"
-     FROM project_members m
-     JOIN project_member_roles r ON r.member_id = m.id AND r.role = 'MANAGER'
-     WHERE m.project_id = $1`,
-    [projectId],
-  );
-  return rows.map((r) => r.userId);
+export function listDeveloperLoads(db: EntityManager, projectId: string) {
+  return db.createQueryBuilder(ProjectMember, "member")
+    .innerJoin("member.roleAssignments", "assignment", "assignment.role = 'DEVELOPER'")
+    .innerJoin("member.user", "account")
+    .leftJoin(Bug, "bug", "bug.assigneeId = account.id AND bug.projectId = member.projectId AND bug.status IN ('PLANNED', 'IN_PROGRESS', 'RETURNED')")
+    .where("member.projectId = :projectId", { projectId })
+    .select("account.id", "id").addSelect("account.fullName", "fullName")
+    .addSelect("count(bug.id)::int", "activeAssignments")
+    .groupBy("account.id").orderBy("account.fullName", "ASC").addOrderBy("account.id", "ASC")
+    .getRawMany<{ id: string; fullName: string; activeAssignments: number }>();
 }
 
-export async function releaseBelongsToProject(db: Db, releaseId: string, projectId: string) {
-  const { rowCount } = await db.query(`SELECT 1 FROM releases WHERE id = $1 AND project_id = $2`, [
-    releaseId,
-    projectId,
-  ]);
-  return rowCount === 1;
+export async function findManagerIds(db: EntityManager, projectId: string) {
+  const rows = await db.createQueryBuilder(ProjectMember, "member")
+    .innerJoin("member.roleAssignments", "assignment", "assignment.role = 'MANAGER'")
+    .where("member.projectId = :projectId", { projectId })
+    .select("member.userId", "userId")
+    .getRawMany<{ userId: string }>();
+  return rows.map(({ userId }) => userId);
+}
+
+export function findReleaseById(db: EntityManager, id: string, projectId: string) {
+  return db.findOne(Release, { where: { id, projectId }, lock: { mode: "pessimistic_read" } });
 }

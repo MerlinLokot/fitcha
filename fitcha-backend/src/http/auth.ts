@@ -1,27 +1,49 @@
 import type { NextFunction, Request, Response } from "express";
-import { pool } from "../db/pool";
-import { findUserById, type User } from "../repositories/userRepository";
-import { ApiError } from "./errors";
+import { config } from "../config";
+import type { UserProfile } from "../models/user";
+import { sessionUser } from "../services/authService";
+import { ApiError, forbidden } from "./errors";
 
 declare global {
   namespace Express {
     interface Request {
-      user?: User;
+      user?: UserProfile;
     }
   }
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const sessionCookieName = "fitcha_session";
+export const sessionCookieOptions = {
+  httpOnly: true,
+  sameSite: "lax" as const,
+  secure: process.env.NODE_ENV === "production" || config.corsOrigin.startsWith("https:"),
+  path: "/api",
+};
+
+export function sessionToken(req: Request) {
+  const entry = req.header("cookie")?.split(";").map((part) => part.trim())
+    .find((part) => part.startsWith(sessionCookieName + "="));
+  return entry?.slice(sessionCookieName.length + 1);
+}
+
+export function requireTrustedOrigin(req: Request, _res: Response, next: NextFunction) {
+  if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+    const origin = req.header("origin");
+    if ((origin && origin !== config.corsOrigin) || req.header("sec-fetch-site") === "cross-site") {
+      throw forbidden("Запрос отправлен с недоверенного сайта");
+    }
+  }
+  next();
+}
 
 export async function requireUser(req: Request, _res: Response, next: NextFunction) {
-  const id = req.header("X-User-Id");
-  const user = id && UUID.test(id) ? await findUserById(pool, id) : null;
+  const user = await sessionUser(sessionToken(req));
   if (!user) throw new ApiError("UNAUTHORIZED", "Войдите в систему");
   req.user = user;
   next();
 }
 
-export function currentUser(req: Request): User {
+export function currentUser(req: Request): UserProfile {
   if (!req.user) throw new ApiError("UNAUTHORIZED", "Войдите в систему");
   return req.user;
 }

@@ -1,123 +1,189 @@
-import { inTransaction, pool } from "../db/pool";
-import { canCreateBug, canView, type Membership } from "../domain/accessPolicy";
+import type { EntityManager } from "typeorm";
+import { database } from "../db/database";
+import { AccessPolicy } from "../domain/accessPolicy";
+import { Bug } from "../models/bug";
+import type { ProjectMember } from "../models/projectMember";
+import { bodyFields, text } from "../domain/projectInput";
+import { Comment } from "../models/comment";
 import { validateBugDraft } from "../domain/bugDraft";
-import { allowedActions, bugKey, isOverdue } from "../domain/bugWorkflow";
-import type { Role } from "../domain/enums";
+import { bugWorkflow } from "../domain/bugWorkflow";
 import { forbidden, notFound, validationError } from "../http/errors";
 import * as bugs from "../repositories/bugRepository";
 import * as projects from "../repositories/projectRepository";
-import { insertNotification } from "../repositories/notificationRepository";
-import { findUserById } from "../repositories/userRepository";
+import { notifyRecipients } from "../repositories/notificationRepository";
+import { saveAttachments, type Upload } from "./attachments";
 import { today } from "./clock";
+import { isStageCommand } from "./bugCommands";
 
-function membership(userId: string, roles: Role[]): Membership {
-  return { userId, roles: new Set(roles) };
+function assigneeView(bug: Bug) {
+  return bug.assignee && { id: bug.assignee.id, fullName: bug.assignee.fullName };
 }
 
-function toDetails(b: bugs.BugRow, me: Membership) {
+function releaseView(release: Bug["foundIn"]) {
+  return release && { id: release.id, version: release.version };
+}
+
+export async function toDetails(db: EntityManager, bug: Bug, me: ProjectMember) {
+  const links = await bugs.listCommitLinks(db, bug.id);
+
   return {
-    id: b.id,
-    key: bugKey(b.id),
-    version: b.version,
-    project: { id: b.projectId, name: b.projectName, status: b.projectStatus },
-    title: b.title,
-    description: b.description,
-    stepsToReproduce: b.stepsToReproduce,
-    expectedResult: b.expectedResult,
-    actualResult: b.actualResult,
-    environment: b.environment,
-    status: b.status,
-    priority: b.priority,
-    author: { id: b.authorId, fullName: b.authorName },
-    assignee: b.assigneeId ? { id: b.assigneeId, fullName: b.assigneeName! } : null,
-    deadline: b.deadline,
-    overdue: isOverdue(b.status, b.deadline, today()),
-    planningBasis: b.planningBasis,
-    foundIn: b.foundInId ? { id: b.foundInId, version: b.foundInVersion! } : null,
-    fixedIn: b.fixedInId ? { id: b.fixedInId, version: b.fixedInVersion! } : null,
-    rejectionReason: b.rejectionReason,
-    duplicateOf: b.duplicateOfId ? { id: b.duplicateOfId, key: bugKey(b.duplicateOfId) } : null,
-    returnCount: b.returnCount,
-    createdAt: b.createdAt,
-    updatedAt: b.updatedAt,
-    closedAt: b.closedAt,
-    myRoles: [...me.roles],
-    allowedActions: allowedActions(
-      { status: b.status, assigneeId: b.assigneeId, projectStatus: b.projectStatus },
-      me,
-    ),
+    id: bug.id,
+    key: bug.getKey(),
+    version: bug.version,
+    project: { id: bug.projectId, name: bug.project.name, status: bug.project.status },
+    title: bug.title,
+    description: bug.description,
+    stepsToReproduce: bug.stepsToReproduce,
+    expectedResult: bug.expectedResult,
+    actualResult: bug.actualResult,
+    environment: bug.environment,
+    status: bug.status,
+    priority: bug.priority,
+    author: { id: bug.authorId, fullName: bug.author.fullName },
+    assignee: assigneeView(bug),
+    deadline: bug.deadline,
+    overdue: bug.isOverdue(today()),
+    planningBasis: bug.planningBasis,
+    foundIn: releaseView(bug.foundIn),
+    fixedIn: releaseView(bug.fixedIn),
+    canAttach: AccessPolicy.can(me, "ADD_ATTACHMENT", bug),
+    attachments: await db.query("SELECT id, name, octet_length(content) AS size FROM bug_attachments WHERE bug_id=$1 ORDER BY id", [bug.id]),
+    links: links.map(({ id, url, type, label }) => ({ id, url, type, label })),
+    rejectionReason: bug.rejectionReason,
+    duplicateOf: bug.duplicateOfId ? { id: bug.duplicateOfId, key: Bug.getKey(bug.duplicateOfId) } : null,
+    returnCount: bug.returnCount,
+    createdAt: bug.createdAt,
+    updatedAt: bug.updatedAt,
+    closedAt: bug.closedAt,
+    myRoles: me.roles,
+    allowedActions: [...bugWorkflow.allowedActions(bug, me)].filter(isStageCommand),
   };
 }
 
-export async function createBug(userId: string, body: unknown) {
+export async function createBug(userId: string, body: unknown, files: Upload[] = []) {
   const result = validateBugDraft(body);
   if (!result.ok) throw validationError(result.fields);
   const draft = result.draft;
 
-  const project = await projects.findProjectById(pool, draft.projectId);
-  const roles = project ? await projects.findRoles(pool, project.id, userId) : [];
-  const me = membership(userId, roles);
-  if (!project || !canCreateBug(me, project.status)) {
-    throw forbidden("Нет прав на создание бага в этом ПО");
-  }
-  if (draft.foundInReleaseId && !(await projects.releaseBelongsToProject(pool, draft.foundInReleaseId, project.id))) {
-    throw validationError({ foundInReleaseId: "Релиз не из этого ПО" });
-  }
-
-  const bugId = await inTransaction(async (tx) => {
+  return database.transaction(async (tx) => {
+    const project = await projects.findProjectById(tx, draft.projectId, true);
+    const me = project && await projects.findMembership(tx, project.id, userId, true);
+    if (!project || !me || !AccessPolicy.canCreateBug(me, project)) {
+      throw forbidden("Нет прав на создание бага в этом ПО");
+    }
+    if (draft.foundInReleaseId) {
+      const release = await projects.findReleaseById(tx, draft.foundInReleaseId, project.id);
+      if (!release) throw validationError({ foundInReleaseId: "Релиз не из этого ПО" });
+    }
     const id = await bugs.insertBug(tx, draft, userId);
     await bugs.insertEvent(tx, { bugId: id, authorId: userId, type: "CREATED", toStatus: "NEW" });
 
-    const author = await findUserById(tx, userId);
-    const text = `${author!.fullName} создал(а) ${bugKey(id)} «${draft.title}» в ${project.name}`;
-    for (const managerId of await projects.findManagerIds(tx, project.id)) {
-      if (managerId === userId) continue;
-      await insertNotification(tx, {
-        recipientId: managerId,
-        type: "BUG_CREATED",
-        text,
-        bugId: id,
-        projectId: project.id,
-      });
-    }
-    return id;
+    await saveAttachments(tx, id, userId, files);
+    const text = `${me.user.fullName} создал(а) ${Bug.getKey(id)} «${draft.title}» в ${project.name}`;
+    await notifyRecipients(tx, userId, await projects.findManagerIds(tx, project.id), {
+      type: "BUG_CREATED",
+      text,
+      bugId: id,
+      projectId: project.id,
+    });
+    return toDetails(tx, (await bugs.findBugById(tx, id))!, me);
   });
+}
 
-  return toDetails((await bugs.findBugById(pool, bugId))!, me);
+async function getVisibleBug(userId: string, id: number) {
+  const bug = await bugs.findBugById(database.manager, id);
+  if (!bug) throw notFound("Баг не найден");
+  const me = await projects.findMembership(database.manager, bug.projectId, userId);
+  if (!me || !AccessPolicy.canView(me, bug.projectId)) throw forbidden("Нет доступа к этому багу");
+  return { bug, me };
 }
 
 export async function getBug(userId: string, id: number) {
-  const bug = await bugs.findBugById(pool, id);
-  if (!bug) throw notFound("Баг не найден");
-  const me = membership(userId, await projects.findRoles(pool, bug.projectId, userId));
-  if (!canView(me)) throw forbidden("Нет доступа к этому багу");
-  return toDetails(bug, me);
+  const { bug, me } = await getVisibleBug(userId, id);
+  return toDetails(database.manager, bug, me);
 }
 
 export async function getHistory(userId: string, id: number) {
-  const bug = await bugs.findBugById(pool, id);
+  await getVisibleBug(userId, id);
+  return (await bugs.listEvents(database.manager, id)).map((event) => event.toView());
+}
+
+export async function getComments(userId: string, id: number) {
+  await getVisibleBug(userId, id);
+  const items = await database.manager.find(Comment, {
+    where: { bugId: id }, relations: { author: true }, order: { createdAt: "ASC", id: "ASC" },
+  });
+  return items.map((item) => item.toView());
+}
+
+export async function addComment(userId: string, id: number, body: unknown) {
+  const commentText = text(bodyFields(body).text);
+  if (!commentText || commentText.length > 2000) throw validationError({ text: "Введите комментарий от 1 до 2000 символов" });
+  return database.transaction(async (db) => {
+    const { actor, bug, projectId } = await lockWritableBug(db, userId, id);
+    if (!AccessPolicy.can(actor, "COMMENT", bug)) throw forbidden("Нет прав на комментарий");
+    const comment = db.create(Comment, { bugId: id, authorId: userId, text: commentText });
+    await db.save(comment);
+    comment.author = actor.user;
+    await notifyRecipients(db, userId, [bug.authorId, bug.assigneeId], {
+      projectId, bugId: id, type: "COMMENT_ADDED", text: `${actor.user.fullName} прокомментировал(а) ${bug.getKey()}`,
+    });
+    return comment.toView();
+  });
+}
+
+async function lockWritableBug(db: EntityManager, userId: string, id: number) {
+  const projectId = await bugs.findBugProjectId(db, id);
+  if (!projectId) throw notFound("Баг не найден");
+  const project = await projects.findProjectById(db, projectId, true);
+  const actor = await projects.findMembership(db, projectId, userId, true);
+  if (!project?.isActive() || !actor) throw forbidden("Действие доступно участникам активного ПО");
+  const bug = await bugs.findBugById(db, id, true);
+  if (!bug || bug.projectId !== projectId) throw notFound("Баг не найден");
+  return { actor, bug, projectId };
+}
+
+export async function attachFiles(userId: string, id: number, files: Upload[]) {
+  if (!files.length) throw validationError({ attachments: "Выберите файл" });
+  return database.transaction(async (db) => {
+    const { bug, actor } = await lockWritableBug(db, userId, id);
+    if (!AccessPolicy.can(actor, "ADD_ATTACHMENT", bug)) throw forbidden("Баг завершён");
+    await saveAttachments(db, id, userId, files);
+    return toDetails(db, bug, actor);
+  });
+}
+
+export async function downloadFile(userId: string, bugId: number, fileId: number) {
+  await getVisibleBug(userId, bugId);
+  const [file] = await database.query("SELECT name, content FROM bug_attachments WHERE bug_id=$1 AND id=$2", [bugId, fileId]);
+  if (!file) throw notFound("Вложение не найдено");
+  return file;
+}
+
+export async function getPlanningOptions(userId: string, id: number) {
+  const bug = await bugs.findBugById(database.manager, id);
   if (!bug) throw notFound("Баг не найден");
-  const me = membership(userId, await projects.findRoles(pool, bug.projectId, userId));
-  if (!canView(me)) throw forbidden("Нет доступа к этому багу");
-  return bugs.listEvents(pool, id);
+  const me = await projects.findMembership(database.manager, bug.projectId, userId);
+  if (!me || !AccessPolicy.canManage(me, bug.project)) throw forbidden("Недостаточно прав для планирования");
+  return { developers: await projects.listDeveloperLoads(database.manager, bug.projectId), today: today() };
 }
 
 export async function listBugs(filters: Omit<bugs.BugFilters, "today">) {
   const t = today();
-  const { rows, total } = await bugs.listBugs(pool, { ...filters, today: t });
+  const { items, total } = await bugs.listBugs(database.manager, { ...filters, today: t });
   return {
-    items: rows.map((r) => ({
-      id: r.id,
-      key: bugKey(r.id),
-      title: r.title,
-      project: { id: r.projectId, name: r.projectName },
-      foundIn: r.foundInVersion,
-      priority: r.priority,
-      status: r.status,
-      assignee: r.assigneeId ? { id: r.assigneeId, fullName: r.assigneeName! } : null,
-      deadline: r.deadline,
-      overdue: isOverdue(r.status, r.deadline, t),
-      createdAt: r.createdAt,
+    items: items.map((bug) => ({
+      id: bug.id,
+      key: bug.getKey(),
+      title: bug.title,
+      project: { id: bug.projectId, name: bug.project.name },
+      foundIn: bug.foundIn?.version ?? null,
+      priority: bug.priority,
+      status: bug.status,
+      assignee: assigneeView(bug),
+      deadline: bug.deadline,
+      overdue: bug.isOverdue(t),
+      createdAt: bug.createdAt,
     })),
     page: filters.page,
     size: filters.size,
