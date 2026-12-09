@@ -1,20 +1,21 @@
 import { resolve } from "node:path";
 import cors from "cors";
 import express from "express";
-import { config } from "./config";
-import { database } from "./db/database";
-import { requireUser, currentUser, requireTrustedOrigin } from "./http/auth";
-import { errorHandler, ApiError } from "./http/errors";
-import { bugRoutes } from "./http/routes/bugRoutes";
-import { projectRoutes } from "./http/routes/projectRoutes";
-import { authRoutes } from "./http/routes/authRoutes";
-import { notificationRoutes } from "./http/routes/notificationRoutes";
-import { getMe } from "./services/projectService";
+import { config } from "./config.js";
+import { database } from "./db/database.js";
+import { requireUser, currentUser, requireTrustedOrigin } from "./http/auth.js";
+import { errorHandler, ApiError } from "./http/errors.js";
+import { bugRoutes } from "./http/routes/bugRoutes.js";
+import { projectRoutes } from "./http/routes/projectRoutes.js";
+import { authRoutes } from "./http/routes/authRoutes.js";
+import { notificationRoutes } from "./http/routes/notificationRoutes.js";
+import { getMe } from "./services/projectService.js";
 
 export function createApp() {
   const app = express();
+  app.disable("x-powered-by");
+  app.set("trust proxy", config.trustProxy);
   app.use(cors({ origin: config.corsOrigin, credentials: true }));
-  app.use(express.json({ limit: "1mb" }));
 
   app.use((req, res, next) => {
     const start = Date.now();
@@ -25,10 +26,16 @@ export function createApp() {
   const api = express.Router();
 
   api.get("/health", async (_req, res) => {
-    await database.query("SELECT 1");
-    res.json({ status: "ok" });
+    res.set("Cache-Control", "no-store");
+    try {
+      await database.query("SELECT 1 FROM bug_attachments LIMIT 0");
+      res.json({ status: "ok" });
+    } catch {
+      res.status(503).json({ status: "unavailable" });
+    }
   });
   api.use(requireTrustedOrigin);
+  api.use(express.json({ limit: "1mb" }));
   api.use("/auth", authRoutes);
 
   api.use(requireUser);

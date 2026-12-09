@@ -1,16 +1,16 @@
 import type { EntityManager } from "typeorm";
-import { database } from "../db/database";
-import { AccessPolicy, type StageBugAction } from "../domain/accessPolicy";
-import type { Bug } from "../models/bug";
-import { bugWorkflow } from "../domain/bugWorkflow";
-import type { EventType, NotificationType } from "../domain/enums";
-import { ApiError, forbidden, notFound, validationError } from "../http/errors";
-import * as bugs from "../repositories/bugRepository";
-import { notifyRecipients } from "../repositories/notificationRepository";
-import * as projects from "../repositories/projectRepository";
-import { saveAttachments, type Upload } from "./attachments";
-import { toDetails } from "./bugService";
-import { stageCommands } from "./bugCommands";
+import { database } from "../db/database.js";
+import { AccessPolicy, type StageBugAction } from "../domain/accessPolicy.js";
+import type { Bug } from "../models/bug.js";
+import { bugWorkflow } from "../domain/bugWorkflow.js";
+import type { EventType, NotificationType } from "../domain/enums.js";
+import { ApiError, forbidden, notFound, validationError } from "../http/errors.js";
+import * as bugs from "../repositories/bugRepository.js";
+import { notifyRecipients } from "../repositories/notificationRepository.js";
+import * as projects from "../repositories/projectRepository.js";
+import { saveAttachments, type Upload } from "./attachments.js";
+import { toDetails } from "./bugService.js";
+import { stageCommands } from "./bugCommands.js";
 
 type ActionOutcome = {
   event: EventType;

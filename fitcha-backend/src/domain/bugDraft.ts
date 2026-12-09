@@ -1,4 +1,4 @@
-import { PRIORITIES, type Priority } from "./enums";
+import { PRIORITIES, type Priority } from "./enums.js";
 
 export type BugDraft = {
   projectId: string;

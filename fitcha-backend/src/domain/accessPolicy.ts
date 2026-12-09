@@ -1,7 +1,7 @@
-import type { Bug } from "../models/bug";
-import type { BugAction } from "./enums";
-import type { Project } from "../models/project";
-import type { ProjectMember } from "../models/projectMember";
+import type { Bug } from "../models/bug.js";
+import type { BugAction } from "./enums.js";
+import type { Project } from "../models/project.js";
+import type { ProjectMember } from "../models/projectMember.js";
 
 export type StageBugAction = Extract<BugAction, "PLAN" | "REPLAN" | "REJECT" | "TAKE" | "SUBMIT" | "CLOSE" | "RETURN">;
 

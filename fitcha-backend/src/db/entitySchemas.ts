@@ -1,17 +1,17 @@
 import { EntitySchema, type EntitySchemaColumnOptions } from "typeorm";
 import {
   BUG_STATUSES, EVENT_TYPES, NOTIFICATION_TYPES, PRIORITIES, PROJECT_STATUSES, REJECTION_REASONS, ROLES,
-} from "../domain/enums";
-import { LoginAttempt, UserSession } from "../models/auth";
-import { Bug } from "../models/bug";
-import { Comment } from "../models/comment";
-import { CommitLink, LINK_TYPES } from "../models/commitLink";
-import { BugEvent } from "../models/bugEvent";
-import { Notification } from "../models/notification";
-import { Project } from "../models/project";
-import { ProjectMember, ProjectMemberRole } from "../models/projectMember";
-import { Release, RELEASE_STATUSES } from "../models/release";
-import { User } from "../models/user";
+} from "../domain/enums.js";
+import { LoginAttempt, UserSession } from "../models/auth.js";
+import { Bug } from "../models/bug.js";
+import { Comment } from "../models/comment.js";
+import { CommitLink, LINK_TYPES } from "../models/commitLink.js";
+import { BugEvent } from "../models/bugEvent.js";
+import { Notification } from "../models/notification.js";
+import { Project } from "../models/project.js";
+import { ProjectMember, ProjectMemberRole } from "../models/projectMember.js";
+import { Release, RELEASE_STATUSES } from "../models/release.js";
+import { User } from "../models/user.js";
 
 const uuidId = { type: "uuid", primary: true, generated: "uuid" } satisfies EntitySchemaColumnOptions;
 const numericId = { type: "bigint", primary: true, generated: "increment" } satisfies EntitySchemaColumnOptions;

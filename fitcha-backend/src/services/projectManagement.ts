@@ -1,16 +1,16 @@
 import type { EntityManager } from "typeorm";
-import { database } from "../db/database";
-import { AccessPolicy } from "../domain/accessPolicy";
-import type { Role } from "../domain/enums";
-import { bodyFields, memberInput, projectInput, releaseInput } from "../domain/projectInput";
-import { ApiError, forbidden, notFound, validationError } from "../http/errors";
-import { Bug } from "../models/bug";
-import { Project } from "../models/project";
-import { ProjectMember, ProjectMemberRole } from "../models/projectMember";
-import { Release, RELEASE_STATUSES, type ReleaseStatus } from "../models/release";
-import { notifyRecipients } from "../repositories/notificationRepository";
-import { findManagerIds, findMembership } from "../repositories/projectRepository";
-import { User } from "../models/user";
+import { database } from "../db/database.js";
+import { AccessPolicy } from "../domain/accessPolicy.js";
+import type { Role } from "../domain/enums.js";
+import { bodyFields, memberInput, projectInput, releaseInput } from "../domain/projectInput.js";
+import { ApiError, forbidden, notFound, validationError } from "../http/errors.js";
+import { Bug } from "../models/bug.js";
+import { Project } from "../models/project.js";
+import { ProjectMember, ProjectMemberRole } from "../models/projectMember.js";
+import { Release, RELEASE_STATUSES, type ReleaseStatus } from "../models/release.js";
+import { notifyRecipients } from "../repositories/notificationRepository.js";
+import { findManagerIds, findMembership } from "../repositories/projectRepository.js";
+import { User } from "../models/user.js";
 
 async function manage<T>(userId: string, projectId: string, change: (db: EntityManager, project: Project) => Promise<T>, restoring = false) {
   return database.transaction(async (db) => {

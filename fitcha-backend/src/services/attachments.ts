@@ -1,6 +1,6 @@
 import type { EntityManager } from "typeorm";
-import { validationError } from "../http/errors";
-import { insertEvent } from "../repositories/bugRepository";
+import { validationError } from "../http/errors.js";
+import { insertEvent } from "../repositories/bugRepository.js";
 
 export type Upload = { name: string; mime: string; bytes: Buffer };
 

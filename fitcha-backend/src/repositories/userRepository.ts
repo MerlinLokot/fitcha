@@ -1,5 +1,5 @@
 import type { EntityManager } from "typeorm";
-import { User } from "../models/user";
+import { User } from "../models/user.js";
 
 export function findCredentials(db: EntityManager, email: string) {
   return db.createQueryBuilder(User, "account")

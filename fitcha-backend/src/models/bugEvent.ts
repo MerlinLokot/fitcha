@@ -1,6 +1,6 @@
-import { BugActivity } from "./bugActivity";
-import type { Bug } from "./bug";
-import type { BugStatus, EventType } from "../domain/enums";
+import { BugActivity } from "./bugActivity.js";
+import type { Bug } from "./bug.js";
+import type { BugStatus, EventType } from "../domain/enums.js";
 
 const eventLabels: Record<EventType, string> = {
   CREATED: "создал(а) баг",

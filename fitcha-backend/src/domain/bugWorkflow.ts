@@ -1,7 +1,7 @@
-import { AccessPolicy } from "./accessPolicy";
-import type { Bug } from "../models/bug";
-import type { BugAction, BugStatus } from "./enums";
-import type { ProjectMember } from "../models/projectMember";
+import { AccessPolicy } from "./accessPolicy.js";
+import type { Bug } from "../models/bug.js";
+import type { BugAction, BugStatus } from "./enums.js";
+import type { ProjectMember } from "../models/projectMember.js";
 
 export type Transition = {
   id: "T2" | "T3" | "T4" | "T5" | "T6" | "T7" | "T8";

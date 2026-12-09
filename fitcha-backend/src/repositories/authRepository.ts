@@ -1,5 +1,5 @@
 import type { EntityManager } from "typeorm";
-import { LoginAttempt, UserSession } from "../models/auth";
+import { LoginAttempt, UserSession } from "../models/auth.js";
 
 export async function insertSession(db: EntityManager, tokenHash: Buffer, userId: string, createdAt: Date, expiresAt: Date) {
   await db.insert(UserSession, { tokenHash, userId, createdAt, expiresAt });

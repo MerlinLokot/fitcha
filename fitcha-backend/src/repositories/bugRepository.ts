@@ -1,10 +1,10 @@
 import type { EntityManager } from "typeorm";
-import type { BugDraft } from "../domain/bugDraft";
-import type { BugStatus, EventType, Priority } from "../domain/enums";
-import { Bug } from "../models/bug";
-import { CommitLink } from "../models/commitLink";
-import { BugEvent } from "../models/bugEvent";
-import { ProjectMember, ProjectMemberRole } from "../models/projectMember";
+import type { BugDraft } from "../domain/bugDraft.js";
+import type { BugStatus, EventType, Priority } from "../domain/enums.js";
+import { Bug } from "../models/bug.js";
+import { CommitLink } from "../models/commitLink.js";
+import { BugEvent } from "../models/bugEvent.js";
+import { ProjectMember, ProjectMemberRole } from "../models/projectMember.js";
 
 function bugWithListRelations(db: EntityManager) {
   return db.createQueryBuilder(Bug, "bug")

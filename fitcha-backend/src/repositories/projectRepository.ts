@@ -1,8 +1,8 @@
 import type { EntityManager } from "typeorm";
-import { Bug } from "../models/bug";
-import { Project } from "../models/project";
-import { ProjectMember } from "../models/projectMember";
-import { Release } from "../models/release";
+import { Bug } from "../models/bug.js";
+import { Project } from "../models/project.js";
+import { ProjectMember } from "../models/projectMember.js";
+import { Release } from "../models/release.js";
 
 export function findMembership(db: EntityManager, projectId: string, userId: string, lock = false) {
   const query = db.createQueryBuilder(ProjectMember, "member")

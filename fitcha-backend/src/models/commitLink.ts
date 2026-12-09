@@ -1,5 +1,5 @@
-import type { Bug } from "./bug";
-import type { User } from "./user";
+import type { Bug } from "./bug.js";
+import type { User } from "./user.js";
 
 export const LINK_TYPES = ["COMMIT", "MERGE_REQUEST"] as const;
 export type LinkType = (typeof LINK_TYPES)[number];

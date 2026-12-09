@@ -1,6 +1,6 @@
-import { ROLES, type Role } from "./enums";
-import { normalizeEmail } from "./userCredentials";
-import { RELEASE_STATUSES, type ReleaseStatus } from "../models/release";
+import { ROLES, type Role } from "./enums.js";
+import { normalizeEmail } from "./userCredentials.js";
+import { RELEASE_STATUSES, type ReleaseStatus } from "../models/release.js";
 
 export const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

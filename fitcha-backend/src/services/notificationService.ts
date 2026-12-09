@@ -1,6 +1,6 @@
-import { database } from "../db/database";
-import { notFound } from "../http/errors";
-import { countUnread, findNotificationForUpdate, markAllNotificationsRead, recentNotifications, saveNotificationReadState } from "../repositories/notificationRepository";
+import { database } from "../db/database.js";
+import { notFound } from "../http/errors.js";
+import { countUnread, findNotificationForUpdate, markAllNotificationsRead, recentNotifications, saveNotificationReadState } from "../repositories/notificationRepository.js";
 
 export async function listNotifications(userId: string) {
   const [items, unread] = await Promise.all([recentNotifications(database.manager, userId), countUnread(database.manager, userId)]);

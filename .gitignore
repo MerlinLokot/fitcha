@@ -7,3 +7,7 @@ dist/
 .vscode/
 /docs/
 README.md
+
+!.env.production.example
+/secrets/
+/backups/

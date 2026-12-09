@@ -1,5 +1,5 @@
-import type { FieldErrors } from "./bugDraft";
-import { PRIORITIES, REJECTION_REASONS, type Priority, type RejectionReason } from "./enums";
+import type { FieldErrors } from "./bugDraft.js";
+import { PRIORITIES, REJECTION_REASONS, type Priority, type RejectionReason } from "./enums.js";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

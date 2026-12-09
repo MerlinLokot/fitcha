@@ -1,6 +1,6 @@
 import { DataSource } from "typeorm";
-import { config } from "../config";
-import { entitySchemas } from "./entitySchemas";
+import { config } from "../config.js";
+import { entitySchemas } from "./entitySchemas.js";
 
 export const database = new DataSource({
   type: "postgres",

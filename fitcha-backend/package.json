@@ -10,6 +10,7 @@
     "db:demo-passwords": "tsx src/db/demoPasswords.ts",
     "db:seed": "tsx src/db/seed.ts",
     "test": "vitest run",
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

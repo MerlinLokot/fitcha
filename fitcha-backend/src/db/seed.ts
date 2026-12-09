@@ -1,6 +1,6 @@
-import { inTransaction, pool } from "./scriptPool";
-import type { BugStatus, EventType, Priority, Role } from "../domain/enums";
-import { today } from "../services/clock";
+import { inTransaction, pool } from "./scriptPool.js";
+import type { BugStatus, EventType, Priority, Role } from "../domain/enums.js";
+import { today } from "../services/clock.js";
 
 const U = {
   ivanov: "00000000-0000-4000-8000-000000000001",
@@ -140,6 +140,7 @@ function historyFor(b: SeedBug) {
 }
 
 async function main() {
+  if (process.env.NODE_ENV === "production") throw new Error("Демо-данные запрещены в production");
   await inTransaction(async (db) => {
     await db.query(`TRUNCATE notifications, bug_events, bugs, releases, project_member_roles,
                     project_members, projects, users RESTART IDENTITY CASCADE`);

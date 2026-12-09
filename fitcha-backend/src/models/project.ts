@@ -1,6 +1,6 @@
-import type { ProjectStatus } from "../domain/enums";
-import type { ProjectMember } from "./projectMember";
-import type { Release } from "./release";
+import type { ProjectStatus } from "../domain/enums.js";
+import type { ProjectMember } from "./projectMember.js";
+import type { Release } from "./release.js";
 
 export class Project {
   declare id: string;

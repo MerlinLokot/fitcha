@@ -1,6 +1,6 @@
-import type { Role } from "../domain/enums";
-import type { Project } from "./project";
-import type { User } from "./user";
+import type { Role } from "../domain/enums.js";
+import type { Project } from "./project.js";
+import type { User } from "./user.js";
 
 export class ProjectMember {
   declare id: string;

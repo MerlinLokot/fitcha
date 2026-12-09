@@ -1,10 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { EntityManager } from "typeorm";
-import { database } from "../db/database";
-import { checkPassword, hashPassword, normalizeEmail, registrationFields, validPassword } from "../domain/userCredentials";
-import { ApiError, validationError } from "../http/errors";
-import * as sessions from "../repositories/authRepository";
-import { findCredentials, insertUser } from "../repositories/userRepository";
+import { database } from "../db/database.js";
+import { checkPassword, hashPassword, normalizeEmail, registrationFields, validPassword } from "../domain/userCredentials.js";
+import { ApiError, validationError } from "../http/errors.js";
+import * as sessions from "../repositories/authRepository.js";
+import { findCredentials, insertUser } from "../repositories/userRepository.js";
 
 const loginWindowMs = 10 * 60 * 1000;
 export const sessionLifetimeMs = 7 * 24 * 60 * 60 * 1000;

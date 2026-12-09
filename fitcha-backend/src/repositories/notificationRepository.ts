@@ -1,6 +1,6 @@
 import type { EntityManager } from "typeorm";
-import type { NotificationType } from "../domain/enums";
-import { Notification } from "../models/notification";
+import type { NotificationType } from "../domain/enums.js";
+import { Notification } from "../models/notification.js";
 
 export function recentNotifications(db: EntityManager, recipientId: string) {
   return db.find(Notification, {

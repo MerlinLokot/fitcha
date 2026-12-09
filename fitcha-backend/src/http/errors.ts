@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { QueryFailedError } from "typeorm";
-import type { FieldErrors } from "../domain/bugDraft";
+import type { FieldErrors } from "../domain/bugDraft.js";
 
 export type ErrorCode =
   | "VALIDATION_ERROR"

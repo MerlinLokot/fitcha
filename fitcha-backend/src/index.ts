@@ -1,8 +1,8 @@
-import { createApp } from "./app";
-import { config } from "./config";
-import { database } from "./db/database";
+import { createApp } from "./app.js";
+import { config } from "./config.js";
+import { database } from "./db/database.js";
 
-import { startDeadlineMonitor } from "./services/deadlineMonitor";
+import { startDeadlineMonitor } from "./services/deadlineMonitor.js";
 
 await database.initialize();
 startDeadlineMonitor();

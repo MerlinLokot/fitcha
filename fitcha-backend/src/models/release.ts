@@ -1,4 +1,4 @@
-import type { Project } from "./project";
+import type { Project } from "./project.js";
 
 export const RELEASE_STATUSES = ["PLANNED", "RELEASED"] as const;
 export type ReleaseStatus = (typeof RELEASE_STATUSES)[number];

@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { login, logout, register } from "../../services/authService";
-import { sessionCookieName, sessionCookieOptions, sessionToken } from "../auth";
+import { login, logout, register } from "../../services/authService.js";
+import { sessionCookieName, sessionCookieOptions, sessionToken } from "../auth.js";
 
 export const authRoutes = Router();
 

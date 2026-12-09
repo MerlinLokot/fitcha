@@ -1,10 +1,10 @@
 import type { EntityManager } from "typeorm";
-import { planFields } from "../domain/bugActionInput";
-import type { Bug } from "../models/bug";
-import { validationError } from "../http/errors";
-import { findMembership } from "../repositories/projectRepository";
-import type { ExecuteBugCommand } from "./bugActionService";
-import { today } from "./clock";
+import { planFields } from "../domain/bugActionInput.js";
+import type { Bug } from "../models/bug.js";
+import { validationError } from "../http/errors.js";
+import { findMembership } from "../repositories/projectRepository.js";
+import type { ExecuteBugCommand } from "./bugActionService.js";
+import { today } from "./clock.js";
 
 async function validatedPlan(db: EntityManager, bug: Bug, fields: Record<string, unknown>) {
   const read = planFields(fields, today(), bug.priority);

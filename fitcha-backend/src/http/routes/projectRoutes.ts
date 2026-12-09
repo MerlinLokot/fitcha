@@ -1,9 +1,9 @@
 import { Router } from "express";
-import * as projectService from "../../services/projectService";
-import { currentUser } from "../auth";
-import { bodyFields, uuidPattern } from "../../domain/projectInput";
-import * as management from "../../services/projectManagement";
-import { ApiError } from "../errors";
+import * as projectService from "../../services/projectService.js";
+import { currentUser } from "../auth.js";
+import { bodyFields, uuidPattern } from "../../domain/projectInput.js";
+import * as management from "../../services/projectManagement.js";
+import { ApiError } from "../errors.js";
 
 export const projectRoutes = Router();
 

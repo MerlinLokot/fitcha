@@ -1,5 +1,5 @@
-import type { Bug } from "./bug";
-import { BugActivity } from "./bugActivity";
+import type { Bug } from "./bug.js";
+import { BugActivity } from "./bugActivity.js";
 
 export class Comment extends BugActivity {
   declare id: number;

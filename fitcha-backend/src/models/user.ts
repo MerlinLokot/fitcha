@@ -1,4 +1,4 @@
-import { checkPassword } from "../domain/userCredentials";
+import { checkPassword } from "../domain/userCredentials.js";
 
 export type UserProfile = { id: string; fullName: string; email: string };
 

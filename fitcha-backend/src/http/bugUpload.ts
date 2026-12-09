@@ -1,6 +1,6 @@
 import { raw, type Request } from "express";
-import { validationError } from "./errors";
-import { readUpload, type Upload } from "../services/attachments";
+import { validationError } from "./errors.js";
+import { readUpload, type Upload } from "../services/attachments.js";
 
 export const uploadBody = raw({ type: "multipart/form-data", limit: "32mb" });
 

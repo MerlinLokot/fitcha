@@ -1,10 +1,10 @@
-import { database } from "../db/database";
-import { AccessPolicy } from "../domain/accessPolicy";
-import { forbidden, notFound } from "../http/errors";
-import type { ProjectMember } from "../models/projectMember";
-import * as projects from "../repositories/projectRepository";
-import { countUnread } from "../repositories/notificationRepository";
-import { findUserById } from "../repositories/userRepository";
+import { database } from "../db/database.js";
+import { AccessPolicy } from "../domain/accessPolicy.js";
+import { forbidden, notFound } from "../http/errors.js";
+import type { ProjectMember } from "../models/projectMember.js";
+import * as projects from "../repositories/projectRepository.js";
+import { countUnread } from "../repositories/notificationRepository.js";
+import { findUserById } from "../repositories/userRepository.js";
 
 function projectListItem(member: ProjectMember) {
   const { id, name, status } = member.project;

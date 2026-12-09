@@ -1,19 +1,19 @@
 import type { EntityManager } from "typeorm";
-import { database } from "../db/database";
-import { AccessPolicy } from "../domain/accessPolicy";
-import { Bug } from "../models/bug";
-import type { ProjectMember } from "../models/projectMember";
-import { bodyFields, text } from "../domain/projectInput";
-import { Comment } from "../models/comment";
-import { validateBugDraft } from "../domain/bugDraft";
-import { bugWorkflow } from "../domain/bugWorkflow";
-import { forbidden, notFound, validationError } from "../http/errors";
-import * as bugs from "../repositories/bugRepository";
-import * as projects from "../repositories/projectRepository";
-import { notifyRecipients } from "../repositories/notificationRepository";
-import { saveAttachments, type Upload } from "./attachments";
-import { today } from "./clock";
-import { isStageCommand } from "./bugCommands";
+import { database } from "../db/database.js";
+import { AccessPolicy } from "../domain/accessPolicy.js";
+import { Bug } from "../models/bug.js";
+import type { ProjectMember } from "../models/projectMember.js";
+import { bodyFields, text } from "../domain/projectInput.js";
+import { Comment } from "../models/comment.js";
+import { validateBugDraft } from "../domain/bugDraft.js";
+import { bugWorkflow } from "../domain/bugWorkflow.js";
+import { forbidden, notFound, validationError } from "../http/errors.js";
+import * as bugs from "../repositories/bugRepository.js";
+import * as projects from "../repositories/projectRepository.js";
+import { notifyRecipients } from "../repositories/notificationRepository.js";
+import { saveAttachments, type Upload } from "./attachments.js";
+import { today } from "./clock.js";
+import { isStageCommand } from "./bugCommands.js";
 
 function assigneeView(bug: Bug) {
   return bug.assignee && { id: bug.assignee.id, fullName: bug.assignee.fullName };

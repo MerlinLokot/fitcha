@@ -1,5 +1,5 @@
 import pg from "pg";
-import { config } from "../config";
+import { config } from "../config.js";
 
 pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
 pg.types.setTypeParser(pg.types.builtins.INT8, (value) => Number(value));

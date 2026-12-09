@@ -1,8 +1,8 @@
-import type { BugAction, BugStatus, Priority, RejectionReason } from "../domain/enums";
-import type { CommitLink } from "./commitLink";
-import type { Project } from "./project";
-import type { Release } from "./release";
-import type { User } from "./user";
+import type { BugAction, BugStatus, Priority, RejectionReason } from "../domain/enums.js";
+import type { CommitLink } from "./commitLink.js";
+import type { Project } from "./project.js";
+import type { Release } from "./release.js";
+import type { User } from "./user.js";
 
 export class Bug {
   declare id: number;

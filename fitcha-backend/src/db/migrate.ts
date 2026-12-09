@@ -1,5 +1,5 @@
-import { applyMigrations } from "./migrations";
-import { inTransaction, pool } from "./scriptPool";
+import { applyMigrations } from "./migrations.js";
+import { inTransaction, pool } from "./scriptPool.js";
 
 try {
   const args = process.argv.slice(2);

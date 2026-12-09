@@ -1,8 +1,8 @@
-import { httpUrl, text, uuidPattern } from "../domain/projectInput";
-import { validationError } from "../http/errors";
-import { CommitLink, type LinkType } from "../models/commitLink";
-import { findManagerIds, findReleaseById } from "../repositories/projectRepository";
-import type { ExecuteBugCommand } from "./bugActionService";
+import { httpUrl, text, uuidPattern } from "../domain/projectInput.js";
+import { validationError } from "../http/errors.js";
+import { CommitLink, type LinkType } from "../models/commitLink.js";
+import { findManagerIds, findReleaseById } from "../repositories/projectRepository.js";
+import type { ExecuteBugCommand } from "./bugActionService.js";
 
 function linkInfo(url: string): { url: string; type: LinkType; label: string } {
   const path = new URL(url).pathname;

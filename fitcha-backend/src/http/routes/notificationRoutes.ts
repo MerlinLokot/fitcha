@@ -1,7 +1,7 @@
 import { Router } from "express";
-import * as notifications from "../../services/notificationService";
-import { currentUser } from "../auth";
-import { notFound } from "../errors";
+import * as notifications from "../../services/notificationService.js";
+import { currentUser } from "../auth.js";
+import { notFound } from "../errors.js";
 
 export const notificationRoutes = Router();
 

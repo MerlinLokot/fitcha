@@ -1,5 +1,5 @@
 import { Pool } from "pg";
-import { hashPassword, validPassword } from "../domain/userCredentials";
+import { hashPassword, validPassword } from "../domain/userCredentials.js";
 
 const seedEmails = ["ivanov", "petrov", "sidorova", "kuznetsov", "smirnova"].map((name) => name + "@fitcha.local");
 

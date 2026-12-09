@@ -1,8 +1,8 @@
-import { rejectionFields } from "../domain/bugActionInput";
-import { Bug } from "../models/bug";
-import { validationError } from "../http/errors";
-import { findBugProjectId } from "../repositories/bugRepository";
-import type { ExecuteBugCommand } from "./bugActionService";
+import { rejectionFields } from "../domain/bugActionInput.js";
+import { Bug } from "../models/bug.js";
+import { validationError } from "../http/errors.js";
+import { findBugProjectId } from "../repositories/bugRepository.js";
+import type { ExecuteBugCommand } from "./bugActionService.js";
 
 export const prepareReject: ExecuteBugCommand = async (db, bug, fields) => {
   const read = rejectionFields(fields);

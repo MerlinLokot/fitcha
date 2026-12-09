@@ -1,7 +1,7 @@
-import type { NotificationType } from "../domain/enums";
-import type { Bug } from "./bug";
-import type { Project } from "./project";
-import type { User } from "./user";
+import type { NotificationType } from "../domain/enums.js";
+import type { Bug } from "./bug.js";
+import type { Project } from "./project.js";
+import type { User } from "./user.js";
 
 export class Notification {
   declare id: number;

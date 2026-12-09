@@ -1,8 +1,8 @@
-import type { StageBugAction } from "../domain/accessPolicy";
-import type { ExecuteBugCommand } from "./bugActionService";
-import { preparePlan, prepareReplan } from "./bugPlanning";
-import { submit, close, returnForRework } from "./bugReview";
-import { prepareReject } from "./bugRejection";
+import type { StageBugAction } from "../domain/accessPolicy.js";
+import type { ExecuteBugCommand } from "./bugActionService.js";
+import { preparePlan, prepareReplan } from "./bugPlanning.js";
+import { submit, close, returnForRework } from "./bugReview.js";
+import { prepareReject } from "./bugRejection.js";
 
 const take: ExecuteBugCommand = (_db, bug) => {
   bug.take();

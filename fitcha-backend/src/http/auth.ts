@@ -1,8 +1,8 @@
 import type { NextFunction, Request, Response } from "express";
-import { config } from "../config";
-import type { UserProfile } from "../models/user";
-import { sessionUser } from "../services/authService";
-import { ApiError, forbidden } from "./errors";
+import { config } from "../config.js";
+import type { UserProfile } from "../models/user.js";
+import { sessionUser } from "../services/authService.js";
+import { ApiError, forbidden } from "./errors.js";
 
 declare global {
   namespace Express {
@@ -16,7 +16,7 @@ export const sessionCookieName = "fitcha_session";
 export const sessionCookieOptions = {
   httpOnly: true,
   sameSite: "lax" as const,
-  secure: process.env.NODE_ENV === "production" || config.corsOrigin.startsWith("https:"),
+  secure: config.production || config.corsOrigin.startsWith("https:"),
   path: "/api",
 };
 
@@ -29,7 +29,8 @@ export function sessionToken(req: Request) {
 export function requireTrustedOrigin(req: Request, _res: Response, next: NextFunction) {
   if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
     const origin = req.header("origin");
-    if ((origin && origin !== config.corsOrigin) || req.header("sec-fetch-site") === "cross-site") {
+    const originRequired = config.production || !!origin;
+    if ((originRequired && origin !== config.corsOrigin) || req.header("sec-fetch-site") === "cross-site") {
       throw forbidden("Запрос отправлен с недоверенного сайта");
     }
   }

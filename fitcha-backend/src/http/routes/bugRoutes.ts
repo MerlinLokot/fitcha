@@ -1,12 +1,12 @@
 import { Router } from "express";
-import { BUG_STATUSES, PRIORITIES, type BugStatus, type Priority } from "../../domain/enums";
-import { parseBugId } from "../../domain/bugActionInput";
-import * as bugService from "../../services/bugService";
-import { executeBugAction } from "../../services/bugActionService";
-import { isStageCommand } from "../../services/bugCommands";
-import { bugInput, uploadBody } from "../bugUpload";
-import { currentUser } from "../auth";
-import { ApiError, validationError } from "../errors";
+import { BUG_STATUSES, PRIORITIES, type BugStatus, type Priority } from "../../domain/enums.js";
+import { parseBugId } from "../../domain/bugActionInput.js";
+import * as bugService from "../../services/bugService.js";
+import { executeBugAction } from "../../services/bugActionService.js";
+import { isStageCommand } from "../../services/bugCommands.js";
+import { bugInput, uploadBody } from "../bugUpload.js";
+import { currentUser } from "../auth.js";
+import { ApiError, validationError } from "../errors.js";
 
 export const bugRoutes = Router();
 

@@ -1,5 +1,5 @@
-import { database } from "../db/database";
-import { TIMEZONE, today } from "./clock";
+import { database } from "../db/database.js";
+import { TIMEZONE, today } from "./clock.js";
 
 const hour = new Intl.DateTimeFormat("en-GB", { timeZone: TIMEZONE, hour: "2-digit", hourCycle: "h23" });
 
