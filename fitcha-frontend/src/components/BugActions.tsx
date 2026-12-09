@@ -4,6 +4,8 @@ import { getPlanningOptions, getProject, runBugAction } from "../api/endpoints";
 import type { BugCommand, BugDetails, PlanningOptions, RejectionReason, Release } from "../api/types";
 import { ACTION_LABEL, formatDate, PRIORITIES, PRIORITY_LABEL, REJECTION_LABEL } from "../labels";
 
+import { FilePicker } from "./Attachments";
+
 type Props = { bug: BugDetails; onChange: (bug: BugDetails) => void; onReload: () => void; submissionNote?: string | null };
 type FormAction = BugCommand["action"];
 
@@ -17,6 +19,7 @@ export function BugActions({ bug, onChange, onReload, submissionNote }: Props) {
   const [releases, setReleases] = useState<Release[]>();
   const [releaseError, setReleaseError] = useState("");
   const [links, setLinks] = useState([""]);
+  const [files, setFiles] = useState<File[]>([]);
   const [note, setNote] = useState("");
   const [editing, setEditing] = useState(false);
   const [assigneeId, setAssigneeId] = useState(bug.assignee?.id ?? "");
@@ -56,7 +59,7 @@ export function BugActions({ bug, onChange, onReload, submissionNote }: Props) {
     setRunning(command.action);
     setFailure(undefined);
     try {
-      const updated = await runBugAction(bug.id, command);
+      const updated = await runBugAction(bug.id, command, command.action === "RETURN" ? files : []);
       dialog.current?.close();
       onChange(updated);
     } catch (error) {
@@ -138,10 +141,11 @@ export function BugActions({ bug, onChange, onReload, submissionNote }: Props) {
         {submissionNote && <p className="pre">{submissionNote}</p>}
         <div className="bug-action-form">
           {message("CLOSE")}
+          <FilePicker files={files} onChange={setFiles} disabled={!!running} />
           {message("RETURN")}
           <label>Комментарий / причина возврата<textarea maxLength={2000} rows={3} value={note} onChange={(e) => setNote(e.target.value)} /></label>
           <div className="form-actions">
-            <button type="button" className="btn btn-primary" disabled={!!running} onClick={() => void submit({ action: "CLOSE", version: bug.version, note })}>Закрыть баг</button>
+            <button type="button" className="btn btn-primary" disabled={!!running || !!files.length} onClick={() => void submit({ action: "CLOSE", version: bug.version, note })}>Закрыть баг</button>
             <button type="button" className="btn btn-secondary" disabled={!!running || !note.trim()} onClick={() => void submit({ action: "RETURN", version: bug.version, note })}>Вернуть на доработку</button>
           </div>
         </div>

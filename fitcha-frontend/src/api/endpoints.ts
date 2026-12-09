@@ -29,14 +29,25 @@ export const addComment = (id: number, text: string) =>
   api<BugComment>(`/bugs/${id}/comments`, { method: "POST", body: { text } });
 export const getBugHistory = (id: string) => api<BugEvent[]>(`/bugs/${id}/history`);
 export const getPlanningOptions = (id: number) => api<PlanningOptions>(`/bugs/${id}/planning-options`);
-export const runBugAction = (id: number, body: BugCommand) => api<BugDetails>(`/bugs/${id}/actions`, { method: "POST", body });
+function withFiles(fields: object, files: File[]) {
+  if (!files.length) return fields;
+  const data = new FormData();
+  data.set("fields", JSON.stringify(fields));
+  for (const file of files) data.append("files", file);
+  return data;
+}
+
+export const attachFiles = (id: number, files: File[]) =>
+  api<BugDetails>(`/bugs/${id}/attachments`, { method: "POST", body: withFiles({}, files) });
+export const runBugAction = (id: number, body: BugCommand, files: File[] = []) =>
+  api<BugDetails>(`/bugs/${id}/actions`, { method: "POST", body: withFiles(body, files) });
 export const getNotifications = () => api<{ items: NotificationEntry[]; unread: number }>("/notifications");
 export const readNotification = (id: number) => api<void>(`/notifications/${id}/read`, { method: "POST" });
 export const readAllNotifications = () => api<void>("/notifications/read-all", { method: "POST" });
 
-export function createBug(form: NewBug) {
+export function createBug(form: NewBug, files: File[] = []) {
   const body = Object.fromEntries(Object.entries(form).filter(([, v]) => v !== ""));
-  return api<BugDetails>("/bugs", { method: "POST", body });
+  return api<BugDetails>("/bugs", { method: "POST", body: withFiles(body, files) });
 }
 
 export const listProjects = (includeArchived: boolean) =>

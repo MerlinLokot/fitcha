@@ -823,3 +823,6 @@ dd {
 .bug-comment { margin-bottom: 14px; }
 .bug-comment-form { display: flex; align-items: flex-start; gap: 12px; }
 .bug-comment-form textarea { flex: 1; min-width: 0; }
+
+.file-picker { min-width: 0; margin: 12px 0; padding: 12px; border: 1px dashed #8290a4; border-radius: 6px; overflow-wrap: anywhere; }
+.file-picker input { display: block; max-width: 100%; margin-top: 6px; }

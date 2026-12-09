@@ -4,6 +4,7 @@ import { parseBugId } from "../../domain/bugActionInput";
 import * as bugService from "../../services/bugService";
 import { executeBugAction } from "../../services/bugActionService";
 import { isStageCommand } from "../../services/bugCommands";
+import { bugInput, uploadBody } from "../bugUpload";
 import { currentUser } from "../auth";
 import { ApiError, validationError } from "../errors";
 
@@ -51,8 +52,9 @@ bugRoutes.get("/", async (req, res) => {
   );
 });
 
-bugRoutes.post("/", async (req, res) => {
-  const bug = await bugService.createBug(currentUser(req).id, req.body);
+bugRoutes.post("/", uploadBody, async (req, res) => {
+  const { fields, files } = await bugInput(req);
+  const bug = await bugService.createBug(currentUser(req).id, fields, files);
   res.status(201).json(bug);
 });
 
@@ -76,9 +78,20 @@ bugRoutes.get("/:id/planning-options", async (req, res) => {
   res.json(await bugService.getPlanningOptions(currentUser(req).id, bugId(req.params.id)));
 });
 
-bugRoutes.post("/:id/actions", async (req, res) => {
-  const fields = req.body && typeof req.body === "object" ? req.body as Record<string, unknown> : {};
+bugRoutes.post("/:id/attachments", uploadBody, async (req, res) => {
+  const { files } = await bugInput(req);
+  res.status(201).json(await bugService.attachFiles(currentUser(req).id, bugId(req.params.id), files));
+});
+
+bugRoutes.get("/:id/attachments/:fileId", async (req, res) => {
+  const file = await bugService.downloadFile(currentUser(req).id, bugId(req.params.id), bugId(req.params.fileId));
+  res.attachment(file.name).type("application/octet-stream").set("Cache-Control", "private, no-store")
+    .set("X-Content-Type-Options", "nosniff").send(file.content);
+});
+
+bugRoutes.post("/:id/actions", uploadBody, async (req, res) => {
+  const { fields, files } = await bugInput(req);
   const action = fields.action;
   if (!isStageCommand(action)) throw validationError({ action: "Действие недоступно" });
-  res.json(await executeBugAction(currentUser(req).id, bugId(req.params.id), action, fields));
+  res.json(await executeBugAction(currentUser(req).id, bugId(req.params.id), action, fields, files));
 });

@@ -8,6 +8,7 @@ import { ApiError, forbidden, notFound, validationError } from "../http/errors";
 import * as bugs from "../repositories/bugRepository";
 import { notifyRecipients } from "../repositories/notificationRepository";
 import * as projects from "../repositories/projectRepository";
+import { saveAttachments, type Upload } from "./attachments";
 import { toDetails } from "./bugService";
 import { stageCommands } from "./bugCommands";
 
@@ -31,7 +32,9 @@ export async function executeBugAction(
   id: number,
   action: StageBugAction,
   fields: Record<string, unknown>,
+  files: Upload[] = [],
 ) {
+  if (files.length && action !== "RETURN") throw validationError({ attachments: "Файлы доступны при возврате на доработку" });
   const version = fields.version;
   if (typeof version !== "number" || !Number.isSafeInteger(version) || version < 0 || version > 2147483647) {
     throw validationError({ version: "Укажите актуальную версию бага" });
@@ -59,6 +62,7 @@ export async function executeBugAction(
       toStatus: bug.status,
       details: outcome.details,
     });
+    await saveAttachments(tx, id, userId, files);
     for (const { type, text, recipients } of outcome.notifications ?? []) {
       await notifyRecipients(tx, userId, recipients, { type, text, bugId: id, projectId: bug.projectId });
     }

@@ -117,6 +117,8 @@ export type BugDetails = {
   createdAt: string;
   closedAt: string | null;
   myRoles: Role[];
+  canAttach: boolean;
+  attachments: { id: number; name: string; size: number }[];
   allowedActions: BugAction[];
 };
 

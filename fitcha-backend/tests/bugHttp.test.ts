@@ -35,6 +35,12 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
     headers: { Cookie: actor.cookie, Origin: app.origin, "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+  function upload(path: string, actor: Actor, fields: object, name = "report.log") {
+    const body = new FormData();
+    body.set("fields", JSON.stringify(fields));
+    body.append("files", new Blob(["diagnostic log"]), name);
+    return app.request(path, { method: "POST", headers: { Cookie: actor.cookie, Origin: app.origin }, body });
+  }
   const draft = (overrides = {}) => ({
     projectId: project, title: "A report for the workflow", stepsToReproduce: "steps",
     expectedResult: "expected", actualResult: "actual", ...overrides,
@@ -80,17 +86,6 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
     expect((await get(`/bugs/${id}/history`, outsider)).status).toBe(403);
     const { rows } = await app.db.query("SELECT recipient_id,type FROM notifications WHERE bug_id=$1", [id]);
     expect(rows).toEqual([{ recipient_id: manager.id, type: "BUG_CREATED" }]);
-  });
-
-  it("delivers one daily reminder per manager and assignee across concurrent runs", async () => {
-    const id = await openBug();
-    expect((await action(id, manager, plan())).status).toBe(200);
-    const { notifyOverdue } = await import("../src/services/deadlineMonitor");
-    await Promise.all([notifyOverdue("2100-01-02"), notifyOverdue("2100-01-02")]);
-    const { rows } = await app.db.query(
-      "SELECT recipient_id FROM notifications WHERE bug_id=$1 AND type='DEADLINE_OVERDUE'", [id],
-    );
-    expect(rows.map(row => row.recipient_id).sort()).toEqual([manager.id, tester.id, developer.id].sort());
   });
 
   it("enforces the creation role, the draft and the release ownership", async () => {
@@ -209,7 +204,9 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
     try {
       expect((await action(id, developer, { action: "CLOSE", version: 3 })).status).toBe(403);
       expect((await action(id, tester, { action: "RETURN", version: 3 })).status).toBe(400);
-      expect((await action(id, tester, { action: "RETURN", version: 3, note: "Нужна правка для Safari" })).status).toBe(200);
+      const returned = await upload(`/bugs/${id}/actions`, tester, { action: "RETURN", version: 3, note: "Нужна правка для Safari" });
+      expect(returned.status).toBe(200);
+      expect(await returned.json()).toMatchObject({ status: "RETURNED", attachments: [{ name: "report.log" }] });
       const resubmitted = await action(id, developer, {
         ...submission, version: 4, links: [...submission.links, "https://example.test/team/repo/commit/abc123"],
       });
@@ -218,6 +215,7 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
       });
       const closed = await action(id, tester, { action: "CLOSE", version: 5 });
       expect(await closed.json()).toMatchObject({ status: "CLOSED", version: 6, closedAt: expect.any(String) });
+      expect((await upload(`/bugs/${id}/attachments`, tester, {})).status).toBe(403);
       const notifications = await app.db.query(
         "SELECT recipient_id, type FROM notifications WHERE bug_id=$1 AND type IN ('BUG_SUBMITTED','BUG_RETURNED','BUG_CLOSED') ORDER BY id", [id],
       );
@@ -472,5 +470,34 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
     expect((await post("/notifications/read-all", manager, {})).status).toBe(204);
     expect((await (await get("/notifications", manager)).json()).unread).toBe(0);
     expect((await app.request("/notifications")).status).toBe(401);
+  });
+  it("delivers one daily reminder per manager and assignee across concurrent runs", async () => {
+    const id = await openBug();
+    expect((await action(id, manager, plan())).status).toBe(200);
+    const { notifyOverdue } = await import("../src/services/deadlineMonitor");
+    await Promise.all([notifyOverdue("2100-01-02"), notifyOverdue("2100-01-02")]);
+    const { rows } = await app.db.query(
+      "SELECT recipient_id FROM notifications WHERE bug_id=$1 AND type='DEADLINE_OVERDUE'", [id],
+    );
+    expect(rows.map(row => row.recipient_id).sort()).toEqual([manager.id, tester.id, developer.id].sort());
+  });
+
+  it("uploads and downloads bug files with project access and validates the whole creation request", async () => {
+    const invalid = await upload("/bugs", tester, draft({ title: "Invalid attachment report" }), "fake.png");
+    expect(invalid.status).toBe(400);
+    expect((await app.db.query("SELECT id FROM bugs WHERE title='Invalid attachment report'")).rows).toEqual([]);
+    const created = await upload("/bugs", tester, draft());
+    expect(created.status).toBe(201);
+    const { id, attachments: [file] } = await created.json();
+    const path = `/bugs/${id}/attachments`;
+    const downloaded = await get(`${path}/${file.id}`, developer);
+    expect(await downloaded.text()).toBe("diagnostic log");
+    expect(downloaded.headers.get("content-disposition")).toContain("attachment");
+    expect((await get(`${path}/${file.id}`, outsider)).status).toBe(403);
+    expect((await upload(path, outsider, {})).status).toBe(403);
+    expect((await upload(path, manager, {})).status).toBe(201);
+    expect(await (await get(`/bugs/${id}/history`, tester)).json()).toMatchObject([
+      { type: "CREATED" }, { type: "ATTACHMENT_ADDED" }, { type: "ATTACHMENT_ADDED" },
+    ]);
   });
 });

@@ -6,7 +6,7 @@ const hour = new Intl.DateTimeFormat("en-GB", { timeZone: TIMEZONE, hour: "2-dig
 export async function notifyOverdue(day: string) {
   await database.query(`
     INSERT INTO notifications (bug_id, project_id, recipient_id, type, text, reminder_date)
-    SELECT DISTINCT b.id, b.project_id, m.user_id, 'DEADLINE_OVERDUE',
+    SELECT DISTINCT b.id, b.project_id, m.user_id, 'DEADLINE_OVERDUE'::notification_type,
       'Просрочен срок исправления BUG-' || b.id || ' «' || b.title || '»', $1::date
     FROM bugs b
     JOIN projects p ON p.id = b.project_id AND p.status = 'ACTIVE'

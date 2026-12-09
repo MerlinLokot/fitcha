@@ -1,3 +1,4 @@
+name: fitcha-test
 services:
   db:
     image: postgres:17

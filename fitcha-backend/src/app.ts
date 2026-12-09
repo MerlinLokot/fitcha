@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import cors from "cors";
 import express from "express";
 import { config } from "./config";
@@ -43,6 +44,14 @@ export function createApp() {
   });
 
   app.use("/api", api);
+  if (process.env.FRONTEND_DIST) {
+    const directory = resolve(process.env.FRONTEND_DIST);
+    app.use(express.static(directory));
+    app.get("/{*path}", (req, res, next) => {
+      if (req.accepts("html")) res.sendFile(resolve(directory, "index.html"));
+      else next();
+    });
+  }
   app.use(errorHandler);
   return app;
 }

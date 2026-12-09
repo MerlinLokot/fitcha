@@ -5,6 +5,7 @@ import { getBug, getBugHistory } from "../api/endpoints";
 import type { BugDetails, BugEvent } from "../api/types";
 import { PriorityLabel, StatusBadge } from "../components/Badges";
 import { Stepper } from "../components/Stepper";
+import { Attachments } from "../components/Attachments";
 import { BugDiscussion } from "../components/BugDiscussion";
 import { BugActions } from "../components/BugActions";
 import {
@@ -111,6 +112,7 @@ function BugDetailsView({ id }: { id: string }) {
             )}
           </div>
 
+          <Attachments bug={bug} onSaved={() => setReload(value => value + 1)} />
           <BugDiscussion bug={bug} history={history} historyError={historyError} />
         </div>
 

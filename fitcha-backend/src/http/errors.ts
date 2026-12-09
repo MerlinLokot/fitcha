@@ -56,6 +56,10 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     res.status(err.status).json({ code: err.code, message: err.message, fields: err.fields });
     return;
   }
+  if (err instanceof Error && "type" in err && err.type === "entity.too.large") {
+    res.status(413).json({ code: "VALIDATION_ERROR", message: "Превышен допустимый размер запроса" });
+    return;
+  }
   if (err instanceof SyntaxError && "body" in err) {
     res.status(400).json({ code: "VALIDATION_ERROR", message: "Некорректный JSON в теле запроса" });
     return;

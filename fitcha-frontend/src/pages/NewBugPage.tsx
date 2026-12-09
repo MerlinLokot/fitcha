@@ -6,6 +6,8 @@ import type { NewBug, Priority, Release } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { PRIORITIES, PRIORITY_LABEL } from "../labels";
 
+import { FilePicker } from "../components/Attachments";
+
 const EMPTY: NewBug = {
   projectId: "",
   title: "",
@@ -28,6 +30,7 @@ export function NewBugPage() {
   const [releases, setReleases] = useState<Release[]>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -48,7 +51,7 @@ export function NewBugPage() {
     setSaving(true);
     setBanner(null);
     try {
-      const bug = await createBug(form);
+      const bug = await createBug(form, files);
       await refresh();
       navigate(`/bugs/${bug.id}`, { state: { created: bug.key } });
     } catch (err) {
@@ -193,6 +196,8 @@ export function NewBugPage() {
         />
         {err("environment")}
 
+        <FilePicker files={files} onChange={setFiles} disabled={saving} />
+        {fieldErrors.attachments && <p className="field-error">{fieldErrors.attachments}</p>}
         <div className="form-actions">
           <button type="submit" className="btn btn-primary" disabled={saving}>
             {saving ? "Создание…" : "Создать баг"}

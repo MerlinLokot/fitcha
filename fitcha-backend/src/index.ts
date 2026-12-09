@@ -7,6 +7,6 @@ import { startDeadlineMonitor } from "./services/deadlineMonitor";
 await database.initialize();
 startDeadlineMonitor();
 
-createApp().listen(config.port, () => {
+createApp().listen(config.port, process.env.HOST ?? "0.0.0.0", () => {
   console.log(`Fitcha API: http://localhost:${config.port}/api`);
 });

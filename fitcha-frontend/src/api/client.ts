@@ -11,7 +11,8 @@ export class ApiError extends Error {
 
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const headers: Record<string, string> = {};
-  if (init.body !== undefined) headers["Content-Type"] = "application/json";
+  const multipart = init.body instanceof FormData ? init.body : undefined;
+  if (!multipart && init.body !== undefined) headers["Content-Type"] = "application/json";
 
   let res: Response;
   try {
@@ -19,7 +20,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
       method: init.method ?? "GET",
       credentials: "same-origin",
       headers,
-      body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+      body: multipart ?? JSON.stringify(init.body),
     });
   } catch {
     throw new ApiError(0, "NETWORK", "Сервер недоступен. Проверьте, что backend запущен");

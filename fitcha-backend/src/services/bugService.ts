@@ -11,6 +11,7 @@ import { forbidden, notFound, validationError } from "../http/errors";
 import * as bugs from "../repositories/bugRepository";
 import * as projects from "../repositories/projectRepository";
 import { notifyRecipients } from "../repositories/notificationRepository";
+import { saveAttachments, type Upload } from "./attachments";
 import { today } from "./clock";
 import { isStageCommand } from "./bugCommands";
 
@@ -45,6 +46,8 @@ export async function toDetails(db: EntityManager, bug: Bug, me: ProjectMember) 
     planningBasis: bug.planningBasis,
     foundIn: releaseView(bug.foundIn),
     fixedIn: releaseView(bug.fixedIn),
+    canAttach: AccessPolicy.can(me, "ADD_ATTACHMENT", bug),
+    attachments: await db.query("SELECT id, name, octet_length(content) AS size FROM bug_attachments WHERE bug_id=$1 ORDER BY id", [bug.id]),
     links: links.map(({ id, url, type, label }) => ({ id, url, type, label })),
     rejectionReason: bug.rejectionReason,
     duplicateOf: bug.duplicateOfId ? { id: bug.duplicateOfId, key: Bug.getKey(bug.duplicateOfId) } : null,
@@ -57,7 +60,7 @@ export async function toDetails(db: EntityManager, bug: Bug, me: ProjectMember) 
   };
 }
 
-export async function createBug(userId: string, body: unknown) {
+export async function createBug(userId: string, body: unknown, files: Upload[] = []) {
   const result = validateBugDraft(body);
   if (!result.ok) throw validationError(result.fields);
   const draft = result.draft;
@@ -75,6 +78,7 @@ export async function createBug(userId: string, body: unknown) {
     const id = await bugs.insertBug(tx, draft, userId);
     await bugs.insertEvent(tx, { bugId: id, authorId: userId, type: "CREATED", toStatus: "NEW" });
 
+    await saveAttachments(tx, id, userId, files);
     const text = `${me.user.fullName} создал(а) ${Bug.getKey(id)} «${draft.title}» в ${project.name}`;
     await notifyRecipients(tx, userId, await projects.findManagerIds(tx, project.id), {
       type: "BUG_CREATED",
@@ -116,13 +120,7 @@ export async function addComment(userId: string, id: number, body: unknown) {
   const commentText = text(bodyFields(body).text);
   if (!commentText || commentText.length > 2000) throw validationError({ text: "Введите комментарий от 1 до 2000 символов" });
   return database.transaction(async (db) => {
-    const projectId = await bugs.findBugProjectId(db, id);
-    if (!projectId) throw notFound("Баг не найден");
-    const project = await projects.findProjectById(db, projectId, true);
-    const actor = await projects.findMembership(db, projectId, userId, true);
-    if (!project?.isActive() || !actor) throw forbidden("Комментировать могут участники активного ПО");
-    const bug = await bugs.findBugById(db, id, true);
-    if (!bug || bug.projectId !== projectId) throw notFound("Баг не найден");
+    const { actor, bug, projectId } = await lockWritableBug(db, userId, id);
     if (!AccessPolicy.can(actor, "COMMENT", bug)) throw forbidden("Нет прав на комментарий");
     const comment = db.create(Comment, { bugId: id, authorId: userId, text: commentText });
     await db.save(comment);
@@ -132,6 +130,34 @@ export async function addComment(userId: string, id: number, body: unknown) {
     });
     return comment.toView();
   });
+}
+
+async function lockWritableBug(db: EntityManager, userId: string, id: number) {
+  const projectId = await bugs.findBugProjectId(db, id);
+  if (!projectId) throw notFound("Баг не найден");
+  const project = await projects.findProjectById(db, projectId, true);
+  const actor = await projects.findMembership(db, projectId, userId, true);
+  if (!project?.isActive() || !actor) throw forbidden("Действие доступно участникам активного ПО");
+  const bug = await bugs.findBugById(db, id, true);
+  if (!bug || bug.projectId !== projectId) throw notFound("Баг не найден");
+  return { actor, bug, projectId };
+}
+
+export async function attachFiles(userId: string, id: number, files: Upload[]) {
+  if (!files.length) throw validationError({ attachments: "Выберите файл" });
+  return database.transaction(async (db) => {
+    const { bug, actor } = await lockWritableBug(db, userId, id);
+    if (!AccessPolicy.can(actor, "ADD_ATTACHMENT", bug)) throw forbidden("Баг завершён");
+    await saveAttachments(db, id, userId, files);
+    return toDetails(db, bug, actor);
+  });
+}
+
+export async function downloadFile(userId: string, bugId: number, fileId: number) {
+  await getVisibleBug(userId, bugId);
+  const [file] = await database.query("SELECT name, content FROM bug_attachments WHERE bug_id=$1 AND id=$2", [bugId, fileId]);
+  if (!file) throw notFound("Вложение не найдено");
+  return file;
 }
 
 export async function getPlanningOptions(userId: string, id: number) {
