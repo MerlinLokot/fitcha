@@ -150,6 +150,11 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
     expect(created.status).toBe(201);
     const { id } = await created.json();
     const path = `/projects/${id}`;
+    expect((await app.db.query(`
+      SELECT m.user_id FROM projects p
+      JOIN project_members m ON m.id = p.project_manager_id AND m.project_id = p.id
+      WHERE p.id = $1
+    `, [id])).rows).toEqual([{ user_id: manager.id }]);
     const change = (method: string, suffix: string, fields?: unknown, actor = manager) => app.request(path + suffix, {
       method, headers: { Cookie: actor.cookie, Origin: app.origin, "Content-Type": "application/json" },
       body: fields ? JSON.stringify(fields) : undefined,
@@ -479,8 +484,9 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
   it("delivers one daily reminder per manager and assignee across concurrent runs", async () => {
     const id = await openBug();
     expect((await action(id, manager, plan())).status).toBe(200);
-    const { notifyOverdue } = await import("../src/services/deadlineMonitor");
-    await Promise.all([notifyOverdue("2100-01-02"), notifyOverdue("2100-01-02")]);
+    const { DeadlineMonitor } = await import("../src/services/deadlineMonitor");
+    const monitor = new DeadlineMonitor();
+    await Promise.all([monitor.notifyOverdue("2100-01-02"), monitor.notifyOverdue("2100-01-02")]);
     const { rows } = await app.db.query(
       "SELECT recipient_id FROM notifications WHERE bug_id=$1 AND type='DEADLINE_OVERDUE'", [id],
     );

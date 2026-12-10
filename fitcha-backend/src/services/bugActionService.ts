@@ -8,7 +8,8 @@ import { ApiError, forbidden, notFound, validationError } from "../http/errors.j
 import * as bugs from "../repositories/bugRepository.js";
 import { notifyRecipients } from "../repositories/notificationRepository.js";
 import * as projects from "../repositories/projectRepository.js";
-import { saveAttachments, type Upload } from "./attachments.js";
+import { saveAttachments } from "./attachments.js";
+import { type Upload } from "../storage/postgresFileStorage.js";
 import { toDetails } from "./bugService.js";
 import { stageCommands } from "./bugCommands.js";
 

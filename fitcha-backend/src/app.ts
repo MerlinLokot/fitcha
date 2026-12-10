@@ -3,6 +3,7 @@ import cors from "cors";
 import express from "express";
 import { config } from "./config.js";
 import { database } from "./db/database.js";
+import { PostgresFileStorage } from "./storage/postgresFileStorage.js";
 import { requireUser, currentUser, requireTrustedOrigin } from "./http/auth.js";
 import { errorHandler, ApiError } from "./http/errors.js";
 import { bugRoutes } from "./http/routes/bugRoutes.js";
@@ -28,7 +29,7 @@ export function createApp() {
   api.get("/health", async (_req, res) => {
     res.set("Cache-Control", "no-store");
     try {
-      await database.query("SELECT 1 FROM bug_attachments LIMIT 0");
+      await new PostgresFileStorage(database.manager).checkReady();
       res.json({ status: "ok" });
     } catch {
       res.status(503).json({ status: "unavailable" });

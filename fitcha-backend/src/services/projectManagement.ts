@@ -31,13 +31,15 @@ function requiredProject(body: unknown) {
 async function addMembership(db: EntityManager, projectId: string, userId: string, roles: Role[]) {
   const member = await db.save(ProjectMember, db.create(ProjectMember, { projectId, userId }));
   await db.insert(ProjectMemberRole, roles.map((role) => ({ memberId: member.id, role })));
+  return member;
 }
 
 export async function createProject(userId: string, body: unknown) {
   const values = requiredProject(body);
   return database.transaction(async (db) => {
     const project = await db.save(Project, db.create(Project, values));
-    await addMembership(db, project.id, userId, ["MANAGER"]);
+    const manager = await addMembership(db, project.id, userId, ["MANAGER"]);
+    await db.update(Project, project.id, { projectManagerId: manager.id });
     return { id: project.id };
   });
 }

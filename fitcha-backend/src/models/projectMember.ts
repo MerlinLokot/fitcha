@@ -20,7 +20,6 @@ export class ProjectMember {
   }
 }
 
-// The roles of a ProjectMember are stored as separate rows in PostgreSQL.
 export class ProjectMemberRole {
   declare memberId: string;
   declare role: Role;

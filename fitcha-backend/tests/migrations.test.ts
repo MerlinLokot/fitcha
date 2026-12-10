@@ -4,7 +4,7 @@ import { createTestSchema, migrateTestSchema, testDatabaseUrl } from "./postgres
 
 const base = ["001_projects_and_members.sql", "002_bugs_and_history.sql", "003_notifications.sql"];
 const auth = "004_auth.sql";
-const later = ["005_commit_links.sql", "006_bug_comments.sql", "007_deadline_notifications.sql", "008_bug_attachments.sql", "009_single_project_manager.sql"];
+const later = ["005_commit_links.sql", "006_bug_comments.sql", "007_deadline_notifications.sql", "008_bug_attachments.sql", "009_single_project_manager.sql", "010_project_manager_reference.sql"];
 const sql = (name: string) => readFile(new URL(`../db/migrations/${name}`, import.meta.url), "utf8");
 
 describe.skipIf(!testDatabaseUrl)("SQL migrations", () => {
@@ -76,6 +76,11 @@ describe.skipIf(!testDatabaseUrl)("SQL migrations", () => {
         { email: "creator@example.test", role: "TESTER" },
         { email: "second@example.test", role: "DEVELOPER" },
       ]);
+      expect((await db.query(`
+        SELECT u.email FROM projects p
+        JOIN project_members m ON m.id = p.project_manager_id
+        JOIN users u ON u.id = m.user_id
+      `)).rows).toEqual([{ email: "creator@example.test" }]);
       expect((await db.query("SELECT count(*)::int AS count FROM project_members")).rows).toEqual([{ count: 2 }]);
     } finally {
       await close();

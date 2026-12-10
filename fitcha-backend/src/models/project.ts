@@ -12,6 +12,9 @@ export class Project {
   declare members: ProjectMember[];
   declare releases: Release[];
 
+  declare projectManagerId: string | null;
+  declare projectManager: ProjectMember | null;
+
   archive(): void {
     this.status = "ARCHIVED";
   }

@@ -11,7 +11,8 @@ import { forbidden, notFound, validationError } from "../http/errors.js";
 import * as bugs from "../repositories/bugRepository.js";
 import * as projects from "../repositories/projectRepository.js";
 import { notifyRecipients } from "../repositories/notificationRepository.js";
-import { saveAttachments, type Upload } from "./attachments.js";
+import { saveAttachments } from "./attachments.js";
+import { PostgresFileStorage, type Upload } from "../storage/postgresFileStorage.js";
 import { today } from "./clock.js";
 import { isStageCommand } from "./bugCommands.js";
 
@@ -25,6 +26,7 @@ function releaseView(release: Bug["foundIn"]) {
 
 export async function toDetails(db: EntityManager, bug: Bug, me: ProjectMember) {
   const links = await bugs.listCommitLinks(db, bug.id);
+  const attachments = await new PostgresFileStorage(db).list(bug.id);
 
   return {
     id: bug.id,
@@ -47,7 +49,7 @@ export async function toDetails(db: EntityManager, bug: Bug, me: ProjectMember) 
     foundIn: releaseView(bug.foundIn),
     fixedIn: releaseView(bug.fixedIn),
     canAttach: AccessPolicy.can(me, "ADD_ATTACHMENT", bug),
-    attachments: await db.query("SELECT id, name, octet_length(content) AS size FROM bug_attachments WHERE bug_id=$1 ORDER BY id", [bug.id]),
+    attachments: attachments.map((attachment) => attachment.toView()),
     links: links.map(({ id, url, type, label }) => ({ id, url, type, label })),
     rejectionReason: bug.rejectionReason,
     duplicateOf: bug.duplicateOfId ? { id: bug.duplicateOfId, key: Bug.getKey(bug.duplicateOfId) } : null,
@@ -155,7 +157,7 @@ export async function attachFiles(userId: string, id: number, files: Upload[]) {
 
 export async function downloadFile(userId: string, bugId: number, fileId: number) {
   await getVisibleBug(userId, bugId);
-  const [file] = await database.query("SELECT name, content FROM bug_attachments WHERE bug_id=$1 AND id=$2", [bugId, fileId]);
+  const file = await new PostgresFileStorage(database.manager).load(bugId, fileId);
   if (!file) throw notFound("Вложение не найдено");
   return file;
 }

@@ -2,7 +2,7 @@ import type { EntityManager } from "typeorm";
 import { validationError } from "../http/errors.js";
 import { insertEvent } from "../repositories/bugRepository.js";
 
-export type Upload = { name: string; mime: string; bytes: Buffer };
+import { PostgresFileStorage, type Upload } from "../storage/postgresFileStorage.js";
 
 export async function readUpload(file: File): Promise<Upload> {
   const name = file.name;
@@ -29,9 +29,9 @@ export async function readUpload(file: File): Promise<Upload> {
 }
 
 export async function saveAttachments(db: EntityManager, bugId: number, authorId: string, files: Upload[]) {
-  for (const { name, mime, bytes } of files) {
-    await db.query("INSERT INTO bug_attachments (bug_id, author_id, name, mime_type, content) VALUES ($1,$2,$3,$4,$5)",
-      [bugId, authorId, name, mime, bytes]);
-    await insertEvent(db, { bugId, authorId, type: "ATTACHMENT_ADDED", details: name });
+  const storage = new PostgresFileStorage(db);
+  for (const file of files) {
+    await storage.save(bugId, authorId, file);
+    await insertEvent(db, { bugId, authorId, type: "ATTACHMENT_ADDED", details: file.name });
   }
 }

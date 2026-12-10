@@ -1,6 +1,7 @@
 import { raw, type Request } from "express";
 import { validationError } from "./errors.js";
-import { readUpload, type Upload } from "../services/attachments.js";
+import { readUpload } from "../services/attachments.js";
+import type { Upload } from "../storage/postgresFileStorage.js";
 
 export const uploadBody = raw({ type: "multipart/form-data", limit: "32mb" });
 

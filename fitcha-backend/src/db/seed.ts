@@ -180,6 +180,9 @@ async function main() {
         `INSERT INTO project_members (project_id, user_id) VALUES ($1, $2) RETURNING id`,
         [projectId, userId],
       );
+      if (roles.includes("MANAGER")) {
+        await db.query("UPDATE projects SET project_manager_id = $1 WHERE id = $2", [rows[0].id, projectId]);
+      }
       for (const role of roles) {
         await db.query(`INSERT INTO project_member_roles (member_id, role) VALUES ($1, $2)`, [rows[0].id, role]);
       }

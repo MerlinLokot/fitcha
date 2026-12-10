@@ -38,11 +38,13 @@ const ProjectSchema = new EntitySchema<Project>({
     id: uuidId,
     name: { type: "varchar", length: 100 },
     description: { type: "text", nullable: true },
+    projectManagerId: { name: "project_manager_id", type: "uuid", nullable: true },
     repositoryUrl: { name: "repository_url", type: "varchar", length: 500, nullable: true },
     status: { ...pgEnum("project_status", PROJECT_STATUSES), default: "ACTIVE" },
     createdAt,
   },
   relations: {
+    projectManager: { type: "many-to-one", target: "ProjectMember", joinColumn: { name: "project_manager_id" } },
     members: { type: "one-to-many", target: "ProjectMember", inverseSide: "project" },
     releases: { type: "one-to-many", target: "Release", inverseSide: "project" },
   },

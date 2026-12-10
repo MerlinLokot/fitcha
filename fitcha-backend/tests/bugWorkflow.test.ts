@@ -52,7 +52,6 @@ describe("таблица переходов", () => {
   });
 });
 
-// Разрешённые переходы: [номер, действие, из статуса, кто, в статус]
 const allowed: [string, BugAction, BugStatus, ProjectMember, BugStatus][] = [
   ["T2", "PLAN", "NEW", manager, "PLANNED"],
   ["T3", "REPLAN", "PLANNED", manager, "PLANNED"],
