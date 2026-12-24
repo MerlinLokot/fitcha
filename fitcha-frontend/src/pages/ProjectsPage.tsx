@@ -185,11 +185,15 @@ function ProjectEditor({ project, busy, mutate, onArchive }: {
       <h2>Релизы</h2>
       {project.releases.map((item) => <div className="project-row" key={item.id}>
         <strong>{item.version}</strong><span>{item.plannedDate ?? "—"}</span>
-        <select aria-label={`Статус релиза ${item.version}`} disabled={locked} value={item.status}
+        {project.canManage ? (
+          <select aria-label={`Статус релиза ${item.version}`} disabled={locked} value={item.status}
           onChange={(e) => void run(`/releases/${item.id}`, "PATCH", { status: e.target.value })}>
           {item.status === "PLANNED" && <option value="PLANNED">Планируется</option>}
           <option value="RELEASED">Выпущен</option>
-        </select>
+          </select>
+        ) : (
+          <span>{item.status === "RELEASED" ? "Выпущен" : "Планируется"}</span>
+        )}
         {project.canManage && <button className="btn btn-secondary" disabled={busy} onClick={() => void run(`/releases/${item.id}`, "DELETE")}>Удалить</button>}
       </div>)}
       {project.canManage && <form className="project-row" onSubmit={(e) => { e.preventDefault(); void run("/releases", "POST", release); }}>
