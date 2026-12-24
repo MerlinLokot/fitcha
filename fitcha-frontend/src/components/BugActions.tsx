@@ -184,7 +184,8 @@ export function BugActions({ bug, onChange, onReload, submissionNote }: Props) {
                 </label>
               </div>
               <label>Основание решения *
-                <textarea name="planningBasis" rows={3} placeholder="Почему и в каком порядке исправлять" />
+                <textarea name="planningBasis" rows={3} defaultValue={canPlan ? "" : bug.planningBasis ?? ""}
+                  placeholder="Почему и в каком порядке исправлять" />
               </label>
               <button className="btn btn-primary btn-block" disabled={!!running || !options}>
                 {canPlan ? "Запланировать" : "Сохранить план"}
