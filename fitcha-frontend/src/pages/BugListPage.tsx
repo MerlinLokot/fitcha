@@ -46,6 +46,10 @@ export function BugListPage() {
   useEffect(() => {
     let cancelled = false;
     setError(null);
+    if (sp.get("status") === "none" || sp.get("priority") === "none") {
+      setData({ items: [], total: 0, page: 0, size: 25 });
+      return;
+    }
     listBugs(toApiParams(sp))
       .then((d) => !cancelled && setData(d))
       .catch((e: Error) => !cancelled && setError(e.message));
@@ -72,9 +76,10 @@ export function BugListPage() {
   }
 
   function toggle<T extends string>(key: string, all: readonly T[], value: T) {
-    const current = sp.get(key) ? (sp.get(key)!.split(",") as T[]) : [...all];
+    const selected = sp.get(key);
+    const current = selected ? all.filter((item) => selected.split(",").includes(item)) : [...all];
     const next = current.includes(value) ? current.filter((v) => v !== value) : [...current, value];
-    update({ [key]: next.length === all.length ? null : next.join(",") });
+    update({ [key]: next.length === all.length ? null : next.join(",") || "none" });
   }
   const checked = (key: string, value: string) => !sp.get(key) || sp.get(key)!.split(",").includes(value);
 
