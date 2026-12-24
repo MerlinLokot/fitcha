@@ -180,6 +180,10 @@ export function BugListPage() {
               </option>
             ))}
           </select>
+          <button type="button" className="btn btn-secondary"
+            onClick={() => update({ order: sp.get("order") === "desc" ? null : "desc" })}>
+            {sp.get("order") === "desc" ? "↓ По убыванию" : "↑ По возрастанию"}
+          </button>
         </div>
 
         {created && <div className="banner banner-success">Баг {created} создан. Менеджеры ПО получили уведомление.</div>}
