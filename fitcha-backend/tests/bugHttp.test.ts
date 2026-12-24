@@ -133,6 +133,12 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
     const first = await openBug(tester, { title: "Search 50%_ error", priority: "HIGH" });
     const second = await openBug(tester, { title: "Search 50%_ warning", priority: "HIGH" });
     await openBug(tester, { title: "Search 50XY error", priority: "HIGH" });
+    const numeric = await openBug(tester, { title: `Ошибка ${first} при оплате` });
+    const matches = await (await get(`/bugs?q=${first}`, tester)).json();
+    expect(matches.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: first }),
+      expect.objectContaining({ id: numeric }),
+    ]));
     await openBug(outsider, { projectId: otherProject, title: "Search 50%_ private", priority: "HIGH" });
     const q = encodeURIComponent("50%_");
     const path = `/bugs?q=${q}&status=NEW&priority=HIGH&author=me&assignee=none&sort=number&order=asc&size=1`;

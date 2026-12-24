@@ -114,7 +114,12 @@ export async function listBugs(db: EntityManager, filters: BugFilters) {
   }
   if (q) {
     const number = /^(?:bug-)?(\d+)$/i.exec(q.trim());
-    if (number) query.andWhere("bug.id = :number", { number: Number(number[1]) });
+    if (number && /^bug-/i.test(q.trim())) query.andWhere("bug.id = :number", { number: Number(number[1]) });
+    else if (number) {
+      query.andWhere("(bug.id = :number OR bug.title ILIKE :title)", {
+        number: Number(number[1]), title: "%" + number[1] + "%",
+      });
+    }
     else query.andWhere("bug.title ILIKE :title", { title: "%" + q.trim().replace(/[\\%_]/g, "\\$&") + "%" });
   }
 
