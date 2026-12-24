@@ -185,6 +185,7 @@ describe.skipIf(!testDatabaseUrl)("HTTP bug flows with separate PostgreSQL", () 
     const { releases: [release] } = await (await get(path, manager)).json();
     expect((await change("PATCH", `/releases/${release.id}`, { status: "RELEASED" })).status).toBe(204);
     await openBug(tester, { projectId: id, foundInReleaseId: release.id });
+    expect((await change("PATCH", `/releases/${release.id}`, { status: "PLANNED" })).status).toBe(409);
     expect((await change("DELETE", `/releases/${release.id}`)).status).toBe(409);
     expect((await change("POST", "/archive")).status).toBe(204);
     expect((await change("POST", "/releases", { version: "4.0" })).status).toBe(403);

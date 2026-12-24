@@ -127,6 +127,9 @@ export function changeRelease(userId: string, projectId: string, id: string, bod
     }
     const status = bodyFields(body).status as ReleaseStatus;
     if (!RELEASE_STATUSES.includes(status)) throw validationError({ status: "Выберите статус релиза" });
+    if (release.status === "RELEASED" && status === "PLANNED") {
+      throw new ApiError("CONFLICT", "Выпущенный релиз нельзя вернуть в планирование");
+    }
     if (status === "RELEASED") release.markReleased();
     else release.status = status;
     await db.update(Release, id, { status: release.status });

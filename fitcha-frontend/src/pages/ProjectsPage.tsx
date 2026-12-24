@@ -187,7 +187,8 @@ function ProjectEditor({ project, busy, mutate, onArchive }: {
         <strong>{item.version}</strong><span>{item.plannedDate ?? "—"}</span>
         <select aria-label={`Статус релиза ${item.version}`} disabled={locked} value={item.status}
           onChange={(e) => void run(`/releases/${item.id}`, "PATCH", { status: e.target.value })}>
-          <option value="PLANNED">Планируется</option><option value="RELEASED">Выпущен</option>
+          {item.status === "PLANNED" && <option value="PLANNED">Планируется</option>}
+          <option value="RELEASED">Выпущен</option>
         </select>
         {project.canManage && <button className="btn btn-secondary" disabled={busy} onClick={() => void run(`/releases/${item.id}`, "DELETE")}>Удалить</button>}
       </div>)}
